@@ -67,7 +67,7 @@ World map is D3 + TopoJSON (`visionscarto-world-atlas` 110m, loaded from CDN) jo
 
 ### Continent table (`src/ui.js`)
 
-Pre-built with all countries per continent (alphabetical, hidden via `cell-hidden` class) and revealed as guessed; unrevealed cells get `missed-cell` styling at game end. Rebuilt in full on language change or game restart — don't try to patch it incrementally outside of `revealInTable`/`updateTableHeader`.
+Pre-built with all countries per continent (alphabetical) and revealed as guessed. The text of unguessed cells is kept out of the DOM (`hiddenCellContent`), because selecting, copying or find-in-page would spoil it; unrevealed cells get `missed-cell` styling at game end. Rebuilt in full on language change or game restart — don't try to patch it incrementally outside of `revealInTable`/`updateTableHeader`.
 
 ## Reference docs
 

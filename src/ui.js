@@ -382,6 +382,9 @@ function revealMissed(guessed, targets) {
 }
 
 /* ── Table ── */
+// iso2 → [node]. Kept out of the DOM: select, copy or find-in-page would spoil the answer
+const hiddenCellContent = {};
+
 function buildTable(language, guessed, mode, gameType) {
   const str = STRINGS[language];
   const columns = CONTINENTS;
@@ -411,7 +414,7 @@ function buildTable(language, guessed, mode, gameType) {
       .sort((a, b) => labelOf(a).localeCompare(labelOf(b), language));
   }
 
-  // Pre-fill all cells in alphabetical order; hide unguessed ones
+  // Pre-fill all cells in alphabetical order; withhold the text of unguessed ones
   const maxRows = Math.max(...columns.map(continent => sortedCountries[continent].length));
   for (let i = 0; i < maxRows; i++) {
     const tr = tableBody.insertRow();
@@ -446,7 +449,8 @@ function buildTable(language, guessed, mode, gameType) {
         if (guessed.has(country.iso2)) {
           td.classList.add("guessed-cell");
         } else {
-          td.classList.add("cell-hidden");
+          hiddenCellContent[country.iso2] = [...td.childNodes];
+          td.replaceChildren();
         }
       }
     }
@@ -487,7 +491,7 @@ function flashContinentHeader(continent) {
 function revealInTable(iso2, isMissed = false) {
   const cell = tableBody.querySelector(`[data-iso2="${iso2}"]`);
   if (!cell) return;
-  cell.classList.remove("cell-hidden");
+  cell.append(...hiddenCellContent[iso2]);
   if (isMissed) cell.classList.add("missed-cell");
   else cell.classList.add("guessed-cell");
 }
