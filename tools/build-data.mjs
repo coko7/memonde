@@ -39,6 +39,8 @@ const OVERRIDES = {
   UG: { fr: "Ouganda" },
   LC: { fr: "Sainte-Lucie" },
   SZ: { fr: "Eswatini" },      // renamed in 2018
+  FJ: { en: "Fiji" },          // source has "Fiji Islands"
+  SR: { fr: "Suriname" },
 };
 
 // Aliases will be used to make the user experience more enjoyable
@@ -61,8 +63,8 @@ const ALIASES = {
   CZ: { en: ["Czechia", "Czech Republic"], fr: ["Tchéquie", "République tchèque"] },
   DE: { en: ["Germany"], fr: ["Allemagne"] },
   DM: { en: [], fr: ["Dominique"] },
-  DO: { en: ["Dominican Rep", "Dom Rep", "DR"], fr: ["Rep Dominicaine", "Dominicaine"] },
-  FJ: { en: ["Fidji", "Fiji"], fr: ["Fidji", "Fiji"] },
+  DO: { en: ["Dominican", "Dominican Rep", "Dom Rep", "DR"], fr: ["Rep Dominicaine", "Dominicaine"] },
+  FJ: { en: ["Fidji", "Fiji Islands"], fr: ["Fidji", "Fiji"] },
   FM: { en: ["Micronesia"], fr: ["Micronésie"] },
   GB: { en: ["UK", "Britain", "Great Britain", "England", "United Kingdom"], fr: ["UK", "Angleterre", "Grande-Bretagne", "Royaume Uni"] },
   GD: { en: ["Grenada"], fr: ["Grenade"] },
