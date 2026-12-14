@@ -1,3 +1,12 @@
+/* ── Saved preferences ── */
+// Browsers can block storage, and localStorage then throws: play on with the defaults
+function loadPref(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function savePref(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* not saved, no harm */ }
+}
+
 /* ── Matching engine ── */
 
 /**
@@ -97,9 +106,10 @@ function matchInput(raw, indexes, guessed) {
   }
 
   // 2. Test via Fuzzy match: the nearest name wins.
-  // No typo allowed on very short input, or "d" would match the alias "DR"
+  // No typo allowed on very short input, or "d" would match the alias "DR".
+  // Only one up to 7 letters, or "Bermuda" would match the alias "Barbuda"
   const length = normalizedInput.length;
-  const threshold = length <= 3 ? 0 : length <= 6 ? 1 : 2;
+  const threshold = length <= 3 ? 0 : length <= 7 ? 1 : 2;
   const candidates = fuzzyList
     .map(item => ({ ...item, distance: levenshtein(normalizedInput, item.name) }))
     .filter(item => item.distance <= threshold);
@@ -131,3 +141,17 @@ function matchTyped(raw, indexes, isOpen) {
   return mayContinue ? [] : iso2s;
 }
 
+// A short alias scores before the full name is typed: "Bosnia" leaves "and Herzegovina"
+// to come. Returns those endings, so that they can be cleared instead of left as junk.
+function nameEndings(typed, indexes, iso2s) {
+  const key = normalize(typed);
+  return indexes.fuzzyList
+    .filter(({ iso2, name }) => iso2s.includes(iso2) && name !== key && name.startsWith(key))
+    .map(({ name }) => name.slice(key.length));
+}
+
+// False while a longer ending is still possible ("Rep" may become "Republic")
+function isNameEnding(raw, endings) {
+  const key = normalize(raw);
+  return endings.includes(key) && !endings.some(ending => ending !== key && ending.startsWith(key));
+}

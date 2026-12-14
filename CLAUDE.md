@@ -23,7 +23,7 @@ No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tag
 data/countries.js       → window.COUNTRIES (generated, do not hand-edit)
 data/islands.js         → window.ISLANDS (generated, do not hand-edit)
 d3 + topojson (CDN)     → world map rendering
-src/utils.js            → normalize(), levenshtein(), buildIndexes(), matchInput(), matchTyped()
+src/utils.js            → normalize(), levenshtein(), buildIndexes(), matchInput(), matchTyped(), loadPref()/savePref()
 src/ui.js               → STRINGS, DOM refs, map rendering, table rendering, feedback, theme
 src/game.js             → game state machine, event wiring, init
 ```
@@ -52,9 +52,11 @@ Input matching order on Enter (`matchInput`):
 
 1. **Normalize** both input and candidates: lowercase, strip accents (NFD), drop everything that is not a letter or digit, spaces included.
 2. **Exact match** against `exactIndex` (canonical names + aliases, built per-language via `buildIndexes(lang)`). It maps each name to an array of iso2s: a shared capital lists several, and one answer credits every not-yet-guessed country on it (`matchInput` returns them as `iso2s`).
-3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤6 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart.
+3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤7 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart.
 
-While typing (`matchTyped`), only exact names count, and a name that starts a longer name of another open country is held back: "Niger" waits for Enter as long as Nigeria is still to find.
+While typing (`matchTyped`), only exact names count, and a name that starts a longer name of another open country is held back: "Niger" waits for Enter as long as Nigeria is still to find. Short aliases score early ("Bosnia"), so `nameEndings` lists what may still be typed ("and Herzegovina") and `handleInput` clears it instead of leaving junk for the next answer.
+
+`tools/test-matching.mjs` mirrors the loop in `handleInput`: change both together.
 
 Indexes are rebuilt whenever the language toggles (EN/FR are fully separate accepted-name sets — an English spelling never counts in French mode and vice versa).
 

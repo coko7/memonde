@@ -29,7 +29,8 @@
     <!-- Apply theme before CSS renders to avoid flash -->
     <script>
     (function () {
-      const saved = localStorage.getItem('theme');
+      let saved = null;
+      try { saved = localStorage.getItem('theme'); } catch { /* storage blocked */ }
       const theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.dataset.theme = theme;
     })();
@@ -77,7 +78,8 @@
         <div id="input-wrap" hidden>
           <input id="country-input" type="text" autocomplete="off" spellcheck="false"
             placeholder="Type a country…" disabled />
-          <div id="feedback"></div>
+          <div id="feedback" aria-hidden="true"></div>
+          <div id="feedback-spoken" class="sr-only" role="status"></div>
         </div>
         <div id="type-toggle">
           <button id="btn-type-country" class="lang-btn active">Countries</button>

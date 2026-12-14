@@ -11,6 +11,7 @@ let state = {
   elapsedMs: 0,     // frozen when the game ends
 };
 let indexes = null;
+let pendingEndings = []; // see nameEndings()
 let timerInterval = null;
 
 // Per-continent country lists (derived from COUNTRIES)
@@ -61,10 +62,17 @@ function updateIdlePreview() {
   timerEl.textContent = formatTime(0);
 }
 
+function updatePlaceholder() {
+  const str = STRINGS[state.language];
+  const text = state.gameType === "capitals" ? str.inputPlaceholderCapital : str.inputPlaceholder;
+  inputEl.placeholder = text;
+  inputEl.setAttribute("aria-label", text);
+}
+
 function setMode(mode) {
   if (state.status !== "idle") return;
   state.mode = mode;
-  localStorage.setItem("mode", mode);
+  savePref("mode", mode);
   updateIdlePreview();
   updateMapModeDimming(mode);
   buildTable(state.language, state.guessed, state.mode, state.gameType);
@@ -82,6 +90,7 @@ function startGame() {
   state.score = 0;
   state.total = getTargetCountries().length;
   state.startTime = Date.now();
+  pendingEndings = [];
 
   indexes = buildIndexes(state.language, state.gameType === "capitals" ? "capital" : "name");
 
@@ -174,14 +183,15 @@ function acceptGuess(iso2) {
 
   scoreEl.textContent = state.score;
   inputEl.value = "";
+  pendingEndings = [];
 
-  showFeedback("✓", "correct");
+  const country = window.COUNTRIES.find(c => c.iso2 === iso2);
+  showFeedback("✓", "correct", (state.gameType === "capitals" ? country.capital : country.name)[state.language]);
   highlightCountry(iso2, "guessed");
   revealInTable(iso2);
   updateTableHeader(state.language, state.guessed, state.mode);
 
-  const country = window.COUNTRIES.find(c => c.iso2 === iso2);
-  if (country && countGuessed(country.continent, state.guessed) === continentTotals[country.continent]) {
+  if (countGuessed(country.continent, state.guessed) === continentTotals[country.continent]) {
     flashContinentHeader(country.continent);
   }
 
@@ -195,11 +205,12 @@ function handleSubmit() {
   if (!raw.trim()) return;
 
   const result = matchInput(raw, indexes, state.guessed);
+  const iso2s = (result.iso2s || []).filter(isInMode);
 
-  if (!result || result.type === "nomatch") { showFeedback("?", "wrong"); return; }
-
-  const iso2s = result.iso2s.filter(isInMode);
-  if (result.type === "correct" && !iso2s.length) { showFeedback("?", "wrong"); return; }
+  if (result.type === "nomatch" || (result.type === "correct" && !iso2s.length)) {
+    showFeedback("?", "wrong", STRINGS[state.language].notFound);
+    return;
+  }
   if (result.type === "duplicate") {
     inputEl.value = "";
     showFeedback(STRINGS[state.language].alreadyGot, "duplicate");
@@ -212,8 +223,19 @@ function handleSubmit() {
 function handleInput() {
   if (state.status !== "running") return;
 
+  const raw = inputEl.value;
+  if (isNameEnding(raw, pendingEndings)) {
+    inputEl.value = "";
+    pendingEndings = [];
+    return;
+  }
+
   const isOpen = iso2 => !state.guessed.has(iso2) && isInMode(iso2);
-  for (const iso2 of matchTyped(inputEl.value, indexes, isOpen)) acceptGuess(iso2);
+  const iso2s = matchTyped(raw, indexes, isOpen);
+  if (!iso2s.length) return;
+
+  for (const iso2 of iso2s) acceptGuess(iso2);
+  pendingEndings = nameEndings(raw, indexes, iso2s);
 }
 
 /* ── Language toggle ── */
@@ -221,15 +243,13 @@ function setLanguage(lang) {
   if (state.status === "running") return;
 
   state.language = lang;
-  localStorage.setItem("language", lang);
+  savePref("language", lang);
   document.documentElement.lang = lang;
   btnEn.classList.toggle("active", lang === "en");
   btnFr.classList.toggle("active", lang === "fr");
 
   scoreLabelEl.textContent = STRINGS[lang].score;
-  inputEl.placeholder = state.gameType === "capitals"
-    ? STRINGS[lang].inputPlaceholderCapital
-    : STRINGS[lang].inputPlaceholder;
+  updatePlaceholder();
   btnTypeCountry.textContent = STRINGS[lang].typeCountries;
   btnTypeCapital.textContent = STRINGS[lang].typeCapitals;
   btnShare.textContent = STRINGS[lang].share;
@@ -250,13 +270,11 @@ function setGameType(type) {
   if (state.status !== "idle") return;
 
   state.gameType = type;
-  localStorage.setItem("gameType", type);
+  savePref("gameType", type);
   btnTypeCountry.classList.toggle("active", type === "countries");
   btnTypeCapital.classList.toggle("active", type === "capitals");
 
-  inputEl.placeholder = type === "capitals"
-    ? STRINGS[state.language].inputPlaceholderCapital
-    : STRINGS[state.language].inputPlaceholder;
+  updatePlaceholder();
 }
 
 /* ── Share ── */
@@ -293,7 +311,7 @@ async function shareScore() {
 
   const fullText = `${text}\n${url}`;
 
-  showTextPopup(fullText);
+  showTextPopup(fullText, btnShare);
 
   try {
     if (navigator.share) {
@@ -331,7 +349,7 @@ async function copySummary() {
   }
 
   const fullText = lines.join("\n").trimEnd();
-  showTextPopup(fullText);
+  showTextPopup(fullText, btnCopySummary);
 
   try {
     await navigator.clipboard.writeText(fullText);
@@ -366,20 +384,20 @@ btnCopySummary.addEventListener("click", copySummary);
 /* ── Init ── */
 (async function init() {
   // Language: saved preference → browser locale → default 'en'
-  const savedLang = localStorage.getItem("language");
-  const lang = savedLang || (navigator.language.startsWith("fr") ? "fr" : "en");
+  const savedLang = loadPref("language");
+  const lang = STRINGS[savedLang] ? savedLang : (navigator.language.startsWith("fr") ? "fr" : "en");
   state.language = lang;
   document.documentElement.lang = lang;
   btnEn.classList.toggle("active", lang === "en");
   btnFr.classList.toggle("active", lang === "fr");
 
   // Mode: saved preference → default 'world'
-  const savedMode = localStorage.getItem("mode");
+  const savedMode = loadPref("mode");
   state.mode = CONTINENTS.includes(savedMode) ? savedMode : "world";
   buildModeOptions(lang, state.mode);
 
   // Game type: saved preference → default 'countries'
-  const savedGameType = localStorage.getItem("gameType");
+  const savedGameType = loadPref("gameType");
   state.gameType = savedGameType === "capitals" ? "capitals" : "countries";
   btnTypeCountry.classList.toggle("active", state.gameType === "countries");
   btnTypeCapital.classList.toggle("active", state.gameType === "capitals");
@@ -388,9 +406,7 @@ btnCopySummary.addEventListener("click", copySummary);
   const theme = document.documentElement.dataset.theme || "light";
   document.getElementById("btn-theme").textContent = theme === "dark" ? "☀️" : "🌙";
 
-  inputEl.placeholder = state.gameType === "capitals"
-    ? STRINGS[lang].inputPlaceholderCapital
-    : STRINGS[lang].inputPlaceholder;
+  updatePlaceholder();
   btnTypeCountry.textContent = STRINGS[lang].typeCountries;
   btnTypeCapital.textContent = STRINGS[lang].typeCapitals;
   scoreLabelEl.textContent = STRINGS[lang].score;

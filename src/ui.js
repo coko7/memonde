@@ -17,6 +17,7 @@ const STRINGS = {
     typeCapitals: "Capitals",
     gameTypeLabel: "Type:",
     alreadyGot: "already got it",
+    notFound: "not found",
     timeElapsed: "Time:",
     continents: {
       "Africa": "Africa",
@@ -44,6 +45,7 @@ const STRINGS = {
     typeCapitals: "Capitales",
     gameTypeLabel: "Type :",
     alreadyGot: "déjà trouvé",
+    notFound: "introuvable",
     timeElapsed: "Temps :",
     continents: {
       "Africa": "Afrique",
@@ -64,6 +66,7 @@ const scoreEl = document.getElementById("score-value");
 const scoreLabelEl = document.getElementById("score-label");
 const inputEl = document.getElementById("country-input");
 const feedbackEl = document.getElementById("feedback");
+const feedbackSpokenEl = document.getElementById("feedback-spoken");
 const btnAction = document.getElementById("btn-action");
 const btnEn = document.getElementById("btn-en");
 const btnFr = document.getElementById("btn-fr");
@@ -77,6 +80,8 @@ const btnShare = document.getElementById("btn-share");
 const btnCopySummary = document.getElementById("btn-copy-summary");
 const mapTooltipEl = document.getElementById("map-tooltip");
 const toastEl = document.getElementById("toast");
+const appEl = document.getElementById("app");
+const textPopupEl = document.getElementById("text-popup");
 const textPopupOverlay = document.getElementById("text-popup-overlay");
 const textPopupContent = document.getElementById("text-popup-content");
 const textPopupClose = document.getElementById("text-popup-close");
@@ -101,12 +106,20 @@ function showToast(message) {
 }
 
 /* ── Text popup (share/summary) ── */
-function showTextPopup(text) {
+let textPopupOpener = null; // button to give the focus back to
+
+function showTextPopup(text, opener) {
+  textPopupOpener = opener;
+  textPopupEl.setAttribute("aria-label", opener.textContent);
   textPopupContent.textContent = text;
   textPopupOverlay.hidden = false;
+  appEl.inert = true; // keeps keyboard and screen reader inside the popup
+  textPopupClose.focus();
 }
 function hideTextPopup() {
   textPopupOverlay.hidden = true;
+  appEl.inert = false;
+  textPopupOpener.focus();
 }
 textPopupClose.addEventListener("click", hideTextPopup);
 textPopupOverlay.addEventListener("click", (e) => {
@@ -502,10 +515,12 @@ function formatTime(ms) {
 }
 
 /* ── Feedback ── */
-function showFeedback(text, type) {
+// spoken: what screen readers announce, when the visible text is only a symbol
+function showFeedback(text, type, spoken = text) {
   clearTimeout(feedbackTimeout);
 
   feedbackEl.textContent = text;
+  feedbackSpokenEl.textContent = spoken;
   feedbackEl.className = `visible ${type}`;
   inputEl.classList.remove("flash-correct", "flash-wrong");
   void inputEl.offsetWidth; // reflow
@@ -515,6 +530,7 @@ function showFeedback(text, type) {
 
   feedbackTimeout = setTimeout(() => {
     feedbackEl.className = "";
+    feedbackSpokenEl.textContent = ""; // so the same message is announced again next time
   }, 1500);
 }
 
@@ -523,5 +539,5 @@ function toggleTheme() {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
   document.getElementById("btn-theme").textContent = next === "dark" ? "☀️" : "🌙";
-  localStorage.setItem("theme", next);
+  savePref("theme", next);
 }
