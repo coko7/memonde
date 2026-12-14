@@ -67,8 +67,8 @@ Indexes are rebuilt whenever the language toggles (EN/FR are fully separate acce
 World map is D3 + TopoJSON (`visionscarto-world-atlas` 110m, loaded from CDN) joined to `window.COUNTRIES` by numeric ISO code. The projection is rotated by 11° so the map is cut at 169°W, which keeps Samoa and Tonga next to the rest of Oceania. Three special-case mechanisms layered on top:
 
 - `TERRITORIES`: maps a dependent territory's TopoJSON numeric id (e.g. Greenland `304`) to its parent's iso2, so clicking/guessing the parent country also highlights the territory's shape.
-- `window.ISLANDS`: GeoJSON features for the 8 Pacific micro-states, joined like any other country. Real shapes, but each island is enlarged around its own centre and small ones are dropped, so they are not to scale. Atolls carry `thin`, which draws their outline in the fill colour.
-- `MICRO_DOTS`: hardcoded `[lon, lat]` centroids for the other micro-states too small to render as a visible path at 110m resolution (Vatican, Singapore, Caribbean island nations, etc.) — rendered as small circles instead of paths.
+- `window.ISLANDS`: GeoJSON features for 24 small island states, joined like any other country. Real shapes, but each island is enlarged around its own centre and small ones are dropped, so they are not to scale. Tiny or thin ones carry `stroke`: their outline takes the fill colour (`.thin`), at that width, because the dark outline would hide guessed/missed colours.
+- `MICRO_DOTS`: hardcoded `[lon, lat]` centroids for the 5 micro-states that touch their neighbours, so cannot be enlarged (Vatican, Monaco, San Marino, Liechtenstein, Andorra) — rendered as small circles instead of paths.
 
 ### Continent table (`src/ui.js`)
 

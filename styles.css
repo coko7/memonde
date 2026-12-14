@@ -218,11 +218,8 @@ body {
   cursor: default;
   transition: color 0.25s;
 }
-/* Atolls are narrower than the outline: without this, no fill colour would show */
-#world-map path.thin {
-  stroke: currentColor;
-  stroke-width: 1px;
-}
+/* Islands narrower than the outline: without this, no fill colour would show */
+#world-map path.thin { stroke: currentColor; }
 #world-map .in-set:hover {
   color: var(--country-hover) !important;
 }

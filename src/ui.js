@@ -167,21 +167,13 @@ function hideMapTooltip() {
   mapTooltipEl.style.opacity = "0";
 }
 
-// [lon, lat] centroids for countries too small to see at 110m resolution
+// [lon, lat] centroids of the micro-states too small to see at 110m resolution.
+// The small islands have enlarged shapes instead (data/islands.js), but these five
+// touch their neighbours, so there is no room to enlarge them
 // TODO: Avoid hardcoding stuff, it would be better to get this data from the dataset
 const MICRO_DOTS = {
-  // European micro-states
   VA: [12.453, 41.903], MC: [7.425, 43.738], SM: [12.458, 43.942],
-  LI: [9.555, 47.141], AD: [1.602, 42.547], MT: [14.438, 35.938],
-  // Caribbean
-  AG: [-61.796, 17.075], BB: [-59.543, 13.194], DM: [-61.371, 15.415],
-  GD: [-61.679, 12.117], KN: [-62.783, 17.358], LC: [-60.979, 13.909],
-  VC: [-61.197, 13.253],
-  // Middle East / Asia
-  BH: [50.558, 26.028], SG: [103.820, 1.352], MV: [73.221, 3.203],
-  // Small African islands
-  CV: [-23.042, 16.539], ST: [6.613, 0.186], KM: [43.333, -11.645],
-  SC: [55.492, -4.680], MU: [57.552, -20.348],
+  LI: [9.555, 47.141], AD: [1.602, 42.547],
 };
 
 async function initMap() {
@@ -228,7 +220,8 @@ async function initMap() {
     .enter().append("path")
     .attr("d", path)
     .attr("data-numeric", d => d.id)
-    .classed("thin", d => d.properties?.thin)
+    .classed("thin", d => d.properties?.stroke)
+    .style("stroke-width", d => d.properties?.stroke)
     .each(function (d) {
       // TODO: ugly fix to include Kosovo which has the wrong numeric ID
       // it should be 926 instead of '-2'
