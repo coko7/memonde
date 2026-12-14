@@ -1,34 +1,3 @@
-// Confusable families — members must not fuzzy-match across each other
-const CONFUSABLE_FAMILIES = [
-  ["austria", "australia"],
-  ["dominica", "dominican republic"],
-  ["gambia", "zambia"],
-  ["guinea", "guinea bissau", "equatorial guinea", "papua new guinea"],
-  ["iran", "iraq"],
-  ["niger", "nigeria"],
-  ["north korea", "south korea"],
-  ["republic of the congo", "democratic republic of the congo", "congo"],
-  ["saint kitts and nevis", "saint lucia", "saint vincent and the grenadines"],
-  ["slovakia", "slovenia"],
-  ["sudan", "south sudan"],
-  // French variants
-  ["autriche", "australie"],
-  ["coree du nord", "coree du sud"],
-  ["dominique", "republique dominicaine"],
-  ["gambie", "zambie"],
-  ["guinee", "guinee bissau", "guinee equatoriale", "papouasie nouvelle guinee"],
-  ["iran", "irak"],
-  ["niger", "nigeria"],
-  ["republique du congo", "republique democratique du congo"],
-  ["slovaquie", "slovenie"],
-  ["soudan", "soudan du sud"],
-].map(family => family.map(normalize));
-
-function inSameFamily(a, b) {
-  const normA = normalize(a), normB = normalize(b);
-  return CONFUSABLE_FAMILIES.some(fam => fam.includes(normA) && fam.includes(normB));
-}
-
 /* ── State ── */
 let state = {
   status: "idle",   // idle | running | ended
@@ -81,21 +50,24 @@ function isInMode(iso2) {
   return window.COUNTRIES.find(c => c.iso2 === iso2)?.continent === state.mode;
 }
 
+function countGuessed(continent, guessed) {
+  return continentCountries[continent].filter(c => guessed.has(c.iso2)).length;
+}
+
 function updateIdlePreview() {
   const total = getTargetCountries().length;
   state.total = total;
   scoreTargetEl.textContent = total;
-  if (state.status !== "running") {
-    timerEl.textContent = formatTime(0);
-  }
+  timerEl.textContent = formatTime(0);
 }
 
 function setMode(mode) {
-  if (state.status === "running") return;
+  if (state.status !== "idle") return;
   state.mode = mode;
   localStorage.setItem("mode", mode);
   updateIdlePreview();
   updateMapModeDimming(mode);
+  buildTable(state.language, state.guessed, state.mode, state.gameType);
 }
 
 /* ── Timer ── */
@@ -153,11 +125,9 @@ function endGame() {
   inputEl.value = "";
   btnAction.textContent = STRINGS[state.language].playAgain;
   btnAction.classList.remove("danger");
+  // Mode and game type stay locked until Play Again: the result and share text depend on them
   btnEn.disabled = false;
   btnFr.disabled = false;
-  btnTypeCountry.disabled = false;
-  btnTypeCapital.disabled = false;
-  modeSelectEl.disabled = false;
 
   const targets = getTargetCountries();
   revealMissed(state.guessed, targets);
@@ -211,14 +181,8 @@ function acceptGuess(iso2) {
   updateTableHeader(state.language, state.guessed, state.mode);
 
   const country = window.COUNTRIES.find(c => c.iso2 === iso2);
-  if (country) {
-    const doneCount = [...state.guessed].filter(
-      id => window.COUNTRIES.find(c => c.iso2 === id)?.continent === country.continent
-    ).length;
-
-    if (doneCount === continentTotals[country.continent]) {
-      flashContinentHeader(country.continent);
-    }
+  if (country && countGuessed(country.continent, state.guessed) === continentTotals[country.continent]) {
+    flashContinentHeader(country.continent);
   }
 
   if (state.score === state.total) endGame();
@@ -248,13 +212,8 @@ function handleSubmit() {
 function handleInput() {
   if (state.status !== "running") return;
 
-  const raw = inputEl.value;
-  if (!raw.trim() || raw.length < 3) return;
-
-  // Auto-submit on exact match only (alias or canonical name), not fuzzy
-  const iso2s = (indexes.exactIndex.get(normalize(raw)) || [])
-    .filter(iso2 => !state.guessed.has(iso2) && isInMode(iso2));
-  for (const iso2 of iso2s) acceptGuess(iso2);
+  const isOpen = iso2 => !state.guessed.has(iso2) && isInMode(iso2);
+  for (const iso2 of matchTyped(inputEl.value, indexes, isOpen)) acceptGuess(iso2);
 }
 
 /* ── Language toggle ── */
@@ -263,6 +222,7 @@ function setLanguage(lang) {
 
   state.language = lang;
   localStorage.setItem("language", lang);
+  document.documentElement.lang = lang;
   btnEn.classList.toggle("active", lang === "en");
   btnFr.classList.toggle("active", lang === "fr");
 
@@ -276,18 +236,18 @@ function setLanguage(lang) {
   btnCopySummary.textContent = STRINGS[lang].copySummary;
   buildModeOptions(lang, state.mode);
 
-  if (state.status === "idle") {
-    btnAction.textContent = STRINGS[lang].start;
-  } else if (state.status === "ended") {
+  buildTable(state.language, state.guessed, state.mode, state.gameType);
+  if (state.status === "ended") {
     btnAction.textContent = STRINGS[lang].playAgain;
-    buildTable(state.language, state.guessed, state.mode, state.gameType);
     revealMissedInTable(state.guessed, getTargetCountries());
+  } else {
+    btnAction.textContent = STRINGS[lang].start;
   }
 }
 
 /* ── Game type toggle ── */
 function setGameType(type) {
-  if (state.status === "running") return;
+  if (state.status !== "idle") return;
 
   state.gameType = type;
   localStorage.setItem("gameType", type);
@@ -297,32 +257,34 @@ function setGameType(type) {
   inputEl.placeholder = type === "capitals"
     ? STRINGS[state.language].inputPlaceholderCapital
     : STRINGS[state.language].inputPlaceholder;
-
-  if (state.status === "ended") {
-    buildTable(state.language, state.guessed, state.mode, state.gameType);
-    revealMissedInTable(state.guessed, getTargetCountries());
-  }
 }
 
 /* ── Share ── */
-async function shareScore() {
-  const lang = state.language;
-  const str = STRINGS[lang];
+// First lines of both the share text and the summary
+function resultHeader() {
+  const str = STRINGS[state.language];
   const modeLabel = state.mode === "world" ? str.world : str.continents[state.mode];
+  const typeLine = state.gameType === "capitals"
+    ? `🏛️ ${str.gameTypeLabel} ${str.typeCapitals}`
+    : `🚩 ${str.gameTypeLabel} ${str.typeCountries}`;
 
-  const typeLabel = state.gameType === "capitals" ? str.typeCapitals : str.typeCountries;
-  const typeEmoji = state.gameType === "capitals" ? "🏛️" : "🚩";
+  return [
+    "🌍 MéMonde",
+    "",
+    `🎯 ${str.scoreLabelShare} ${state.score}/${state.total}`,
+    `🧭 ${str.mode} ${modeLabel}`,
+    typeLine,
+    `⏱️ ${str.timeElapsed} ${formatTime(state.elapsedMs)}`,
+    "",
+  ];
+}
 
-  const lines = ["🌍 MéMonde", ""];
-  lines.push(`🎯 ${str.scoreLabelShare} ${state.score}/${state.total}`);
-  lines.push(`🧭 ${str.mode} ${modeLabel}`);
-  lines.push(`${typeEmoji} ${str.gameTypeLabel} ${typeLabel}`);
-  lines.push(`⏱️ ${str.timeElapsed} ${formatTime(state.elapsedMs)}`, "");
+async function shareScore() {
+  const str = STRINGS[state.language];
+  const lines = resultHeader();
 
   for (const continent of getPlayedContinents()) {
-    const count = [...state.guessed].filter(
-      iso2 => window.COUNTRIES.find(country => country.iso2 === iso2)?.continent === continent
-    ).length;
+    const count = countGuessed(continent, state.guessed);
     lines.push(`${CONTINENT_EMOJIS[continent]} ${str.continents[continent]}: ${count} / ${continentTotals[continent]}`);
   }
 
@@ -349,19 +311,11 @@ async function shareScore() {
 async function copySummary() {
   const lang = state.language;
   const str = STRINGS[lang];
-  const modeLabel = state.mode === "world" ? str.world : str.continents[state.mode];
-
-  const typeLabel = state.gameType === "capitals" ? str.typeCapitals : str.typeCountries;
-  const typeEmoji = state.gameType === "capitals" ? "🏛️" : "🚩";
   const labelOf = state.gameType === "capitals"
     ? c => `${c.capital[lang]} (${c.name[lang]})`
     : c => c.name[lang];
 
-  const lines = ["🌍 MéMonde", ""];
-  lines.push(`🎯 ${str.scoreLabelShare} ${state.score}/${state.total}`);
-  lines.push(`🧭 ${str.mode} ${modeLabel}`);
-  lines.push(`${typeEmoji} ${str.gameTypeLabel} ${typeLabel}`);
-  lines.push(`⏱️ ${str.timeElapsed} ${formatTime(state.elapsedMs)}`, "");
+  const lines = resultHeader();
 
   for (const continent of getPlayedContinents()) {
     // Same order as the table: by displayed label, in the current language
@@ -415,6 +369,7 @@ btnCopySummary.addEventListener("click", copySummary);
   const savedLang = localStorage.getItem("language");
   const lang = savedLang || (navigator.language.startsWith("fr") ? "fr" : "en");
   state.language = lang;
+  document.documentElement.lang = lang;
   btnEn.classList.toggle("active", lang === "en");
   btnFr.classList.toggle("active", lang === "fr");
 
@@ -433,8 +388,6 @@ btnCopySummary.addEventListener("click", copySummary);
   const theme = document.documentElement.dataset.theme || "light";
   document.getElementById("btn-theme").textContent = theme === "dark" ? "☀️" : "🌙";
 
-  await initMap();
-  updateMapModeDimming(state.mode);
   inputEl.placeholder = state.gameType === "capitals"
     ? STRINGS[lang].inputPlaceholderCapital
     : STRINGS[lang].inputPlaceholder;
@@ -445,4 +398,15 @@ btnCopySummary.addEventListener("click", copySummary);
   btnShare.textContent = STRINGS[lang].share;
   btnCopySummary.textContent = STRINGS[lang].copySummary;
   updateIdlePreview();
+  buildTable(state.language, state.guessed, state.mode, state.gameType);
+
+  // Last: Start needs the map, but a failed download must not block the game
+  btnAction.disabled = true;
+  try {
+    await initMap();
+    updateMapModeDimming(state.mode);
+  } catch (err) {
+    console.error("Playing without the map:", err);
+  }
+  btnAction.disabled = false;
 })();
