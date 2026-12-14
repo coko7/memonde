@@ -179,10 +179,6 @@ const MICRO_DOTS = {
   VC: [-61.197, 13.253],
   // Middle East / Asia
   BH: [50.558, 26.028], SG: [103.820, 1.352], MV: [73.221, 3.203],
-  // Pacific
-  NR: [166.931, -0.523], TV: [177.649, -7.110], PW: [134.583, 7.515],
-  MH: [171.185, 7.131], KI: [172.972, 1.452], FM: [158.215, 6.888],
-  WS: [-172.105, -13.759], TO: [-175.198, -21.179],
   // Small African islands
   CV: [-23.042, 16.539], ST: [6.613, 0.186], KM: [43.333, -11.645],
   SC: [55.492, -4.680], MU: [57.552, -20.348],
@@ -199,7 +195,9 @@ async function initMap() {
   const width = svgEl.clientWidth;
   const height = svgEl.clientHeight;
 
+  // Rotated so the map is cut at 169°W: Samoa and Tonga stay next to the rest of Oceania
   const projection = d3.geoNaturalEarth1()
+    .rotate([-11, 0])
     .fitSize([width, height], countries110m);
   const path = d3.geoPath().projection(projection);
   mapPathGen = path;
@@ -226,10 +224,11 @@ async function initMap() {
   }
 
   mapGroup.selectAll("path")
-    .data(countries110m.features)
+    .data([...countries110m.features, ...window.ISLANDS])
     .enter().append("path")
     .attr("d", path)
     .attr("data-numeric", d => d.id)
+    .classed("thin", d => d.properties?.thin)
     .each(function (d) {
       // TODO: ugly fix to include Kosovo which has the wrong numeric ID
       // it should be 926 instead of '-2'

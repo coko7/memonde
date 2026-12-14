@@ -11,6 +11,7 @@ MéMonde — a single-page, no-backend browser game where the player types count
 No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tags (no modules). `data/countries.js` is generated and git-ignored: a fresh clone must build it once or the page fails to start.
 
 - **Generate country data**: `node tools/build-data.mjs` — reads `data/countries.json`, writes `data/countries.js`. Run this once after cloning, and whenever the tables in that script change.
+- **Regenerate island shapes**: `node tools/build-islands.mjs` — downloads the 10m Natural Earth map and writes `data/islands.js`, which is committed. Only needed when the tables in that script change.
 - **Run locally**: `python3 -m http.server` from repo root, then open `http://localhost:8000`.
 - **Test answer matching**: `node tools/test-matching.mjs` (needs the generated data). Also runs in the deploy workflow.
 
@@ -20,6 +21,7 @@ No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tag
 
 ```
 data/countries.js       → window.COUNTRIES (generated, do not hand-edit)
+data/islands.js         → window.ISLANDS (generated, do not hand-edit)
 d3 + topojson (CDN)     → world map rendering
 src/utils.js            → normalize(), levenshtein(), buildIndexes(), matchInput(), matchTyped()
 src/ui.js               → STRINGS, DOM refs, map rendering, table rendering, feedback, theme
@@ -62,10 +64,11 @@ Indexes are rebuilt whenever the language toggles (EN/FR are fully separate acce
 
 ### Map (`src/ui.js`)
 
-World map is D3 + TopoJSON (`visionscarto-world-atlas` 110m, loaded from CDN) joined to `window.COUNTRIES` by numeric ISO code. Two special-case mechanisms layered on top:
+World map is D3 + TopoJSON (`visionscarto-world-atlas` 110m, loaded from CDN) joined to `window.COUNTRIES` by numeric ISO code. The projection is rotated by 11° so the map is cut at 169°W, which keeps Samoa and Tonga next to the rest of Oceania. Three special-case mechanisms layered on top:
 
 - `TERRITORIES`: maps a dependent territory's TopoJSON numeric id (e.g. Greenland `304`) to its parent's iso2, so clicking/guessing the parent country also highlights the territory's shape.
-- `MICRO_DOTS`: hardcoded `[lon, lat]` centroids for micro-states too small to render as a visible path at 110m resolution (Vatican, Singapore, Pacific/Caribbean island nations, etc.) — rendered as small circles instead of paths.
+- `window.ISLANDS`: GeoJSON features for the 8 Pacific micro-states, joined like any other country. Real shapes, but each island is enlarged around its own centre and small ones are dropped, so they are not to scale. Atolls carry `thin`, which draws their outline in the fill colour.
+- `MICRO_DOTS`: hardcoded `[lon, lat]` centroids for the other micro-states too small to render as a visible path at 110m resolution (Vatican, Singapore, Caribbean island nations, etc.) — rendered as small circles instead of paths.
 
 ### Continent table (`src/ui.js`)
 
