@@ -211,26 +211,29 @@ body {
 
 #world-map path.in-set,
 #world-map circle.dot-marker {
-  fill: var(--country-default);
+  color: var(--country-default);
+  fill: currentColor;
   stroke: var(--country-stroke);
   stroke-width: 0.4px;
   cursor: default;
-  transition: fill 0.25s;
+  transition: color 0.25s;
 }
+/* Islands narrower than the outline: without this, no fill colour would show */
+#world-map path.thin { stroke: currentColor; }
 #world-map .in-set:hover {
-  fill: var(--country-hover) !important;
+  color: var(--country-hover) !important;
 }
 #world-map .guessed {
-  fill: var(--country-guessed) !important;
+  color: var(--country-guessed) !important;
   cursor: pointer !important;
 }
 #world-map .missed  {
-  fill: var(--country-missed) !important;
+  color: var(--country-missed) !important;
   cursor: pointer !important;
 }
 #world-map .out-of-mode,
 #world-map .out-of-mode:hover {
-  fill: var(--country-not-in-set) !important;
+  color: var(--country-not-in-set) !important;
   cursor: default !important;
 }
 

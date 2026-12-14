@@ -1,0 +1,112 @@
+// run with: node tools/build-islands.mjs  (needs network; the output is committed)
+// Writes data/islands.js: real shapes of the small island states, enlarged so they can be seen.
+import fs from "node:fs";
+
+const SOURCE = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-10m.json";
+// id: ISO numeric. size: degrees covered by the biggest island once enlarged.
+// together: neighbours grow as one group, size then covers the whole group.
+// stroke: for islands so thin or tiny that the dark outline would hide their colour.
+// Their outline takes the fill colour instead (see .thin in styles.css), this many px wide.
+const COUNTRIES = {
+  // Pacific
+  PW: { id: 585, size: 3.5 },
+  FM: { id: 583, size: 2.5 },
+  MH: { id: 584, size: 4, stroke: 1 },
+  NR: { id: 520, size: 2 },
+  KI: { id: 296, size: 3, stroke: 1 },
+  TV: { id: 798, size: 3, stroke: 1 },
+  WS: { id: 882, size: 4.5, together: true },
+  TO: { id: 776, size: 3.5 },
+  // Caribbean: only about 1° apart, so they cannot grow much
+  AG: { id: 28, size: 0.8, stroke: 0.2 },
+  BB: { id: 52, size: 1, stroke: 0.2 },
+  DM: { id: 212, size: 1, stroke: 0.2 },
+  GD: { id: 308, size: 0.9, stroke: 0.2 },
+  KN: { id: 659, size: 0.8, stroke: 0.2 },
+  LC: { id: 662, size: 0.8, stroke: 0.2 },
+  VC: { id: 670, size: 0.5, stroke: 0.2 },
+  // Atlantic and Mediterranean
+  CV: { id: 132, size: 5.5, together: true, stroke: 0.4 },
+  ST: { id: 678, size: 1.5 },
+  MT: { id: 470, size: 1.3, together: true, stroke: 0.4 },
+  // Indian Ocean and Asia
+  KM: { id: 174, size: 3.6, together: true, stroke: 0.4 },
+  SC: { id: 690, size: 2, stroke: 0.4 },
+  MU: { id: 480, size: 2.2 },
+  MV: { id: 462, size: 2, stroke: 1 },
+  BH: { id: 48, size: 0.9, stroke: 0.2 },
+  SG: { id: 702, size: 0.9 },
+};
+const MIN_SHARE = 0.2;  // islands below this share of the biggest one are dropped
+const GAP = 0.3;        // degrees: kept free between two islands
+
+const res = await fetch(SOURCE);
+if (!res.ok) throw new Error(`${SOURCE}: HTTP ${res.status}`);
+const world = await res.json();
+
+// TopoJSON arcs are delta-encoded integers; a negative index means "reversed"
+const { scale, translate } = world.transform;
+function decodeArc(index) {
+  let x = 0, y = 0;
+  const points = world.arcs[index < 0 ? ~index : index].map(([dx, dy]) => {
+    x += dx; y += dy;
+    return [x * scale[0] + translate[0], y * scale[1] + translate[1]];
+  });
+  return index < 0 ? points.reverse() : points;
+}
+// D3 fills whatever is on the right of the line. A few tiny source rings run the wrong
+// way round and would fill the whole map, so make them all clockwise.
+function decodeRing(arcs) {
+  const ring = arcs.flatMap((index, i) => decodeArc(index).slice(i ? 1 : 0));
+  const area = ring.reduce((sum, [x, y], i) => {
+    const [nextX, nextY] = ring[(i + 1) % ring.length];
+    return sum + (nextX - x) * (nextY + y);
+  }, 0);
+  return area < 0 ? ring.reverse() : ring;
+}
+
+function boxOf(points) {
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+const sizeOf = ([x0, y0, x1, y1]) => Math.max(x1 - x0, y1 - y0);
+const overlap = (a, b) =>
+  a[0] < b[2] + GAP && b[0] < a[2] + GAP && a[1] < b[3] + GAP && b[1] < a[3] + GAP;
+
+const features = Object.entries(COUNTRIES).map(([iso2, { id, size, stroke, together = false }]) => {
+  const { type, arcs } = world.objects.countries.geometries.find(g => +g.id === id);
+  let rings = (type === "Polygon" ? [arcs] : arcs).map(polygon => decodeRing(polygon[0]));
+
+  // Keep the Gilbert Islands (capital); the rest of Kiribati is on the other edge of the map
+  if (iso2 === "KI") rings = rings.filter(ring => ring[0][0] > 0);
+
+  // Each island, or group, grows around its own centre, so it stays in place
+  const groups = (together ? [rings] : rings.map(ring => [ring]))
+    .map(group => ({ group, box: boxOf(group.flat()) }))
+    .sort((a, b) => sizeOf(b.box) - sizeOf(a.box));
+  const factor = size / sizeOf(groups[0].box);
+
+  const kept = []; // biggest first; an island that would cover a bigger one is dropped
+  for (const { group, box } of groups) {
+    const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
+    const grow = ([x, y]) => [cx + (x - cx) * factor, cy + (y - cy) * factor].map(v => +v.toFixed(2));
+    const islands = group.map(ring => ring.map(grow));
+    const newBox = boxOf(islands.flat());
+    if (sizeOf(box) < MIN_SHARE * sizeOf(groups[0].box) || kept.some(k => overlap(k.box, newBox))) continue;
+    kept.push({ islands, box: newBox });
+  }
+
+  console.log(iso2, `x${factor.toFixed(1)}`, `${kept.length}/${groups.length} kept`);
+  return {
+    type: "Feature",
+    id,
+    properties: { stroke },
+    geometry: { type: "MultiPolygon", coordinates: kept.flatMap(k => k.islands.map(ring => [ring])) },
+  };
+});
+
+fs.writeFileSync(
+  new URL("../data/islands.js", import.meta.url),
+  "// Generated by tools/build-islands.mjs, do not edit. Source: Natural Earth (public domain)\n"
+  + "window.ISLANDS = [\n" + features.map(f => JSON.stringify(f)).join(",\n") + "\n];\n"
+);

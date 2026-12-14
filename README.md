@@ -34,7 +34,8 @@ Then open `http://localhost:8000`.
 
 ## 📂 Data
 
-Country data comes from [`dr5hn/countries-states-cities-database`](https://github.com/dr5hn/countries-states-cities-database). The raw JSON is processed by `tools/build-data.mjs` into `data/countries.js`, which is the only file the game loads at runtime.
+Country data comes from [`dr5hn/countries-states-cities-database`](https://github.com/dr5hn/countries-states-cities-database). The raw JSON is processed by `tools/build-data.mjs` into `data/countries.js`, which the game loads at runtime.
+The shapes of the small island states come from [Natural Earth](https://www.naturalearthdata.com/), enlarged by `tools/build-islands.mjs` so they can be seen.
 
 Run it again after changing a name, alias or capital, then check the answer matching:
 
