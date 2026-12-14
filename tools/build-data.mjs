@@ -35,6 +35,10 @@ const OVERRIDES = {
   VA: { en: "Vatican City", fr: "Cité du Vatican" },
   XK: { fr: "Kosovo" },
   PS: { en: "Palestine" },
+  GY: { fr: "Guyana" },        // source has "Guyane", which is French Guiana
+  UG: { fr: "Ouganda" },
+  LC: { fr: "Sainte-Lucie" },
+  SZ: { fr: "Eswatini" },      // renamed in 2018
 };
 
 // Aliases will be used to make the user experience more enjoyable
@@ -95,7 +99,7 @@ const ALIASES = {
   TR: { en: ["Turkey", "Turkiye"], fr: ["Turquie"] },
   TT: { en: ["Trinidad", "Tobago"], fr: ["Trinité-et-Tobago", "Trinité", "Tobago"] },
   TV: { en: ["Tuvalu"], fr: ["Tuvalu"] },
-  US: { en: ["USA", "America", "United States of America"], fr: ["USA", "États-Unis d'Amérique"] },
+  US: { en: ["USA", "US", "America", "United States of America"], fr: ["USA", "US", "États-Unis d'Amérique"] },
   VA: { en: ["Vatican"], fr: ["Vatican"] },
   VC: { en: ["Saint Vincent", "St Vincent and the Grenadines", "St Vincent"], fr: ["Saint-Vincent-et-les-Grenadines", "Saint Vincent", "St Vincent"] },
   VE: { en: ["Venezuela"], fr: ["Venezuela"] },
@@ -110,6 +114,7 @@ const CAPITAL_OVERRIDES = {
   SG: "Singapore",    // source has the German spelling "Singapur"
   LY: "Tripoli",      // source has the German spelling "Tripolis"
   MX: "Mexico City",  // source has the Spanish "Ciudad de México"
+  GQ: "Ciudad de la Paz", // capital since January 2026 (source still has Malabo)
   BI: "Gitega",       // political capital since 2019 (source still has Bujumbura)
   PW: "Ngerulmud",    // capital since 2006 (source still has Melekeok)
   MN: "Ulaanbaatar",
@@ -133,7 +138,7 @@ const CAPITAL_FR = {
   DZ: "Alger", AO: "Luanda", BJ: "Porto-Novo", BW: "Gaborone", BF: "Ouagadougou",
   BI: "Gitega", CV: "Praia", CM: "Yaoundé", CF: "Bangui", TD: "N'Djaména",
   KM: "Moroni", CD: "Kinshasa", CG: "Brazzaville", CI: "Yamoussoukro", DJ: "Djibouti",
-  EG: "Le Caire", GQ: "Malabo", ER: "Asmara", SZ: "Mbabane", ET: "Addis-Abeba",
+  EG: "Le Caire", GQ: "Ciudad de la Paz", ER: "Asmara", SZ: "Mbabane", ET: "Addis-Abeba",
   GA: "Libreville", GM: "Banjul", GH: "Accra", GN: "Conakry", GW: "Bissau",
   KE: "Nairobi", LS: "Maseru", LR: "Monrovia", LY: "Tripoli", MG: "Antananarivo",
   MW: "Lilongwe", ML: "Bamako", MR: "Nouakchott", MU: "Port-Louis", MA: "Rabat",
@@ -192,6 +197,7 @@ const CAPITAL_ALIASES = {
   KI: { en: ["Tarawa"], fr: ["Tarawa"] },
   KZ: { en: ["Nur-Sultan"], fr: ["Nour-Soultan", "Nur-Sultan"] },
   BI: { en: ["Bujumbura"], fr: ["Bujumbura"] },
+  GQ: { en: ["Malabo"], fr: ["Malabo"] },
   PW: { en: ["Melekeok"], fr: ["Melekeok"] },
   BO: { en: ["La Paz"], fr: ["La Paz"] },
   ZA: { en: ["Cape Town", "Bloemfontein"], fr: ["Le Cap", "Bloemfontein"] },

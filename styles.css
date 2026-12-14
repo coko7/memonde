@@ -317,6 +317,7 @@ button.primary {
 }
 button.primary:hover  { opacity: 0.85; }
 button.primary:active { transform: scale(0.97); }
+button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
 button.primary.danger { background: var(--missed); color: var(--on-missed); }
 
 button.secondary {

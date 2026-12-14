@@ -71,7 +71,6 @@ const btnTypeCountry = document.getElementById("btn-type-country");
 const btnTypeCapital = document.getElementById("btn-type-capital");
 const modeSelectEl = document.getElementById("mode-select");
 const scoreTargetEl = document.getElementById("score-target");
-const continentTableEl = document.getElementById("continent-table");
 const tableHeader = document.getElementById("table-header");
 const tableBody = document.getElementById("table-body");
 const btnShare = document.getElementById("btn-share");
@@ -190,8 +189,10 @@ const MICRO_DOTS = {
 };
 
 async function initMap() {
+  // Start is disabled until this settles, so never wait forever
   const world = await d3.json(
-    "https://cdn.jsdelivr.net/npm/visionscarto-world-atlas@1/world/110m.json"
+    "https://cdn.jsdelivr.net/npm/visionscarto-world-atlas@1.0.1/world/110m.json",
+    { signal: AbortSignal.timeout(15000) }
   );
   const countries110m = topojson.feature(world, world.objects.countries);
   const svgEl = document.getElementById("world-map");
@@ -308,7 +309,12 @@ async function initMap() {
   });
 }
 
+// [[west, south], [east, north]] where the computed bounds are useless:
+// France includes French Guiana and Russia reaches the Pacific
+const FIXED_BOUNDS = { Europe: [[-25, 34], [45, 72]] };
+
 function focusMapOnContinent(mode) {
+  if (!mapSvg) return; // map failed to load
   if (mode === "world") {
     mapSvg.transition().duration(400).call(mapZoom.transform, d3.zoomIdentity);
     return;
@@ -322,7 +328,8 @@ function focusMapOnContinent(mode) {
   // d3.geoBounds is antimeridian-aware (lon0 > lon1 signals the box wraps through ±180°,
   // which real Oceania/Russia geometry does). A naive pixel path.bounds() over such a
   // region falsely spans nearly the whole map width, since ±180° are opposite screen edges.
-  let [[lon0, lat0], [lon1, lat1]] = d3.geoBounds({ type: "FeatureCollection", features });
+  let [[lon0, lat0], [lon1, lat1]] = FIXED_BOUNDS[mode]
+    || d3.geoBounds({ type: "FeatureCollection", features });
   const wraps = lon0 > lon1;
   const lonSpan = Math.max(wraps ? 360 - lon0 + lon1 : lon1 - lon0, 1);
   const latSpan = Math.max(lat1 - lat0, 1);
@@ -386,7 +393,6 @@ function revealMissed(guessed, targets) {
 const hiddenCellContent = {};
 
 function buildTable(language, guessed, mode, gameType) {
-  const str = STRINGS[language];
   const columns = CONTINENTS;
   tableHeader.innerHTML = "";
   tableBody.innerHTML = "";
@@ -394,16 +400,10 @@ function buildTable(language, guessed, mode, gameType) {
   // Header
   for (const continent of columns) {
     const th = document.createElement("th");
-    const guessedCount = [...guessed].filter(iso2 =>
-      window.COUNTRIES.find(c => c.iso2 === iso2)?.continent === continent
-    ).length;
-    th.innerHTML = `${str.continents[continent]}<span class="count">${guessedCount}/${continentTotals[continent]}</span>`;
     th.dataset.continent = continent;
-
-    if (guessedCount === continentTotals[continent]) th.classList.add("continent-done");
-    if (mode !== "world" && continent !== mode) th.classList.add("col-disabled");
     tableHeader.appendChild(th);
   }
+  updateTableHeader(language, guessed, mode);
 
   // Sort each column by the label it displays (capital or country name, in the current language)
   const isCapitals = gameType === "capitals";
@@ -463,9 +463,7 @@ function updateTableHeader(language, guessed, mode) {
     const th = tableHeader.querySelector(`[data-continent="${continent}"]`);
     if (!th) continue;
 
-    const guessedCount = [...guessed].filter(iso2 =>
-      window.COUNTRIES.find(c => c.iso2 === iso2)?.continent === continent
-    ).length;
+    const guessedCount = countGuessed(continent, guessed);
     th.innerHTML = `${str.continents[continent]}<span class="count">${guessedCount}/${continentTotals[continent]}</span>`;
     th.classList.toggle("continent-done", guessedCount === continentTotals[continent]);
     th.classList.toggle("col-disabled", mode !== "world" && continent !== mode);

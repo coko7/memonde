@@ -6,22 +6,16 @@
  * Transformations:
  * - Converts to lowercase.
  * - Removes diacritical marks (e.g. "é" → "e").
- * - Replaces apostrophes, periods, and hyphens with spaces.
- * - Removes all remaining non-alphanumeric characters.
- * - Collapses consecutive whitespace into a single space.
- * - Trims leading and trailing whitespace.
+ * - Removes everything that is not a letter or a digit, spaces included.
  *
  * Example:
- *   "Jean-Luc O'Connor, Jr." -> "jean luc o connor jr"
+ *   "Jean-Luc O'Connor, Jr." -> "jeanlucoconnorjr"
  */
 function normalize(str) {
   return str
     .toLowerCase()
-    .normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/[''.\-]/g, " ")
-    .replace(/[^a-z0-9 ]/g, "")
-    .replace(/\s+/g, "")
-    .trim();
+    .normalize("NFD")
+    .replace(/[^a-z0-9]/g, "");
 }
 
 /**
@@ -62,19 +56,12 @@ function levenshtein(a, b) {
 
 function buildIndexes(lang, field = "name") {
   const exactIndex = new Map(); // normName → [iso2] (several when countries share a capital)
-  const fuzzyList = [];         // [{iso2, n}]
+  const fuzzyList = [];         // [{iso2, name}]
 
   for (const country of window.COUNTRIES) {
-    const name = country[field][lang];
-    const canonicalName = normalize(name);
+    const canonicalName = normalize(country[field][lang]);
     exactIndex.set(canonicalName, [...(exactIndex.get(canonicalName) || []), country.iso2]);
-    fuzzyList.push({
-      iso2: country.iso2,
-      name: canonicalName,
-      // Confusable-family guard only applies to country names — capitals
-      // have no family data, so leave display blank to keep the guard inert.
-      display: field === "name" ? name : ""
-    });
+    fuzzyList.push({ iso2: country.iso2, name: canonicalName });
 
     const aliases = (field === "name" ? country.aliases : country.capitalAliases)[lang] || [];
     for (const alias of aliases) {
@@ -83,11 +70,7 @@ function buildIndexes(lang, field = "name") {
         exactIndex.set(canonicalAlias, [country.iso2]);
       }
 
-      fuzzyList.push({
-        iso2: country.iso2,
-        name: canonicalAlias,
-        display: field === "name" ? name : ""
-      });
+      fuzzyList.push({ iso2: country.iso2, name: canonicalAlias });
     }
   }
 
@@ -113,47 +96,38 @@ function matchInput(raw, indexes, guessed) {
     return matchResult(exactIndex.get(normalizedInput), guessed);
   }
 
-  // 2. Test via Fuzzy match
-  const threshold = normalizedInput.length <= 6 ? 1 : 2;
-  const candidates = fuzzyList.filter(item => levenshtein(normalizedInput, item.name) <= threshold);
+  // 2. Test via Fuzzy match: the nearest name wins.
+  // No typo allowed on very short input, or "d" would match the alias "DR"
+  const length = normalizedInput.length;
+  const threshold = length <= 3 ? 0 : length <= 6 ? 1 : 2;
+  const candidates = fuzzyList
+    .map(item => ({ ...item, distance: levenshtein(normalizedInput, item.name) }))
+    .filter(item => item.distance <= threshold);
+  const best = Math.min(...candidates.map(item => item.distance));
+  const nearest = candidates.filter(item => item.distance === best);
+  const iso2s = [...new Set(nearest.map(item => item.iso2))];
 
-  // Deduplicate by iso2
-  const seen = new Map();
-  for (const candidate of candidates) {
-    if (!seen.has(candidate.iso2)) {
-      seen.set(candidate.iso2, candidate);
-    }
-  }
+  // One country, or several sharing the same name (e.g. Jerusalem) → credit them all
+  const sameName = new Set(nearest.map(item => item.name)).size === 1;
+  if (iso2s.length === 1 || sameName) return matchResult(iso2s, guessed);
 
-  const unique = [...seen.values()];
-
-  if (unique.length === 0) {
-    return { iso2: null, type: "nomatch" };
-  }
-
-  if (unique.length === 1) {
-    const candidate = unique[0];
-
-    // Guard: reject if input is also close to another member of the same confusable family
-    const danger = fuzzyList.some(item =>
-      item.iso2 !== candidate.iso2 &&
-      levenshtein(normalizedInput, item.name) <= threshold &&
-      inSameFamily(candidate.display, item.display)
-    );
-
-    if (danger) {
-      return { iso2: null, type: "nomatch" };
-    }
-
-    return matchResult([candidate.iso2], guessed);
-  }
-
-  // Multiple candidates all matching the same shared name (e.g. Jerusalem) → credit them all
-  if (new Set(candidates.map(candidate => candidate.name)).size === 1) {
-    return matchResult(unique.map(candidate => candidate.iso2), guessed);
-  }
-
-  // Multiple candidates → reject
+  // Nothing close, or a tie ("nigera": Niger or Nigeria?) → reject
   return { iso2: null, type: "nomatch" };
+}
+
+/**
+ * As-you-type matching: returns the iso2s to credit without waiting for Enter.
+ * Exact names only, and nothing while the text may still become another open
+ * country ("Niger" → "Nigeria"); Enter accepts those.
+ */
+function matchTyped(raw, indexes, isOpen) {
+  if (raw.length < 3) return [];
+
+  const key = normalize(raw);
+  const iso2s = (indexes.exactIndex.get(key) || []).filter(isOpen);
+  const mayContinue = indexes.fuzzyList.some(({ iso2, name }) =>
+    name !== key && name.startsWith(key) && !iso2s.includes(iso2) && isOpen(iso2));
+
+  return mayContinue ? [] : iso2s;
 }
 

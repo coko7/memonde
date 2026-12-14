@@ -8,10 +8,11 @@ MéMonde — a single-page, no-backend browser game where the player types count
 
 ## Commands
 
-No package.json, no build step, no test suite. This is plain HTML/CSS/JS loaded via `<script>` tags (no modules, no bundler).
+No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tags (no modules). `data/countries.js` is generated and git-ignored: a fresh clone must build it once or the page fails to start.
 
-- **Run locally**: `python3 -m http.server` from repo root, then open `http://localhost:8000` (or just open `index.html` directly in a browser).
-- **Regenerate country data**: `node tools/build-data.mjs` — reads `data/countries.json`, writes `data/countries.js`. Run this whenever `INCLUDE`, `OVERRIDES`, or `ALIASES` in that script change.
+- **Generate country data**: `node tools/build-data.mjs` — reads `data/countries.json`, writes `data/countries.js`. Run this once after cloning, and whenever the tables in that script change.
+- **Run locally**: `python3 -m http.server` from repo root, then open `http://localhost:8000`.
+- **Test answer matching**: `node tools/test-matching.mjs` (needs the generated data). Also runs in the deploy workflow.
 
 ## Architecture
 
@@ -20,9 +21,9 @@ No package.json, no build step, no test suite. This is plain HTML/CSS/JS loaded 
 ```
 data/countries.js       → window.COUNTRIES (generated, do not hand-edit)
 d3 + topojson (CDN)     → world map rendering
-src/utils.js            → normalize(), levenshtein(), buildIndexes(), matchInput()
+src/utils.js            → normalize(), levenshtein(), buildIndexes(), matchInput(), matchTyped()
 src/ui.js               → STRINGS, DOM refs, map rendering, table rendering, feedback, theme
-src/game.js             → CONFUSABLE_FAMILIES, game state machine, event wiring, init
+src/game.js             → game state machine, event wiring, init
 ```
 
 Everything is globals off `window` — no imports/exports. Load order in `index.html` is load-bearing: `game.js` uses functions/DOM refs defined by `ui.js` and `utils.js`, and reads `window.COUNTRIES` populated by `data/countries.js`.
@@ -45,18 +46,19 @@ When adding/adjusting a country's accepted names, edit `ALIASES`/`OVERRIDES` in 
 
 ### Matching engine (`src/utils.js`)
 
-Input matching order, per keystroke/submit:
+Input matching order on Enter (`matchInput`):
 
-1. **Normalize** both input and candidates: lowercase, strip accents (NFD + combining marks), punctuation → space, collapse whitespace.
+1. **Normalize** both input and candidates: lowercase, strip accents (NFD), drop everything that is not a letter or digit, spaces included.
 2. **Exact match** against `exactIndex` (canonical names + aliases, built per-language via `buildIndexes(lang)`). It maps each name to an array of iso2s: a shared capital lists several, and one answer credits every not-yet-guessed country on it (`matchInput` returns them as `iso2s`).
-3. **Fuzzy fallback** (only if no exact hit): Levenshtein distance ≤ 1 (strings ≤6 chars) or ≤ 2 (longer), against `fuzzyList`.
-4. **Confusable guard**: a fuzzy candidate is rejected if the input is *also* within threshold of a different country sharing a "confusable family" with it (families are in `game.js`'s `CONFUSABLE_FAMILIES`, e.g. Iran/Iraq, Niger/Nigeria, the Guineas, Sudan/South Sudan). Multiple surviving fuzzy candidates → reject as no-match. Exact matches always bypass the guard.
+3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤6 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart.
+
+While typing (`matchTyped`), only exact names count, and a name that starts a longer name of another open country is held back: "Niger" waits for Enter as long as Nigeria is still to find.
 
 Indexes are rebuilt whenever the language toggles (EN/FR are fully separate accepted-name sets — an English spelling never counts in French mode and vice versa).
 
 ### Game state machine (`src/game.js`)
 
-`idle → running → ended → idle`. Language toggle is locked during `running` (a round is played in one language). Timer counts up, driven by `Date.now() - startTime` (not an incrementing counter) so tab throttling doesn't cause drift. No time limit — a round ends only on completion or Give Up; `elapsedMs` is frozen at end and used in share text. `state.guessed` is a `Set<iso2>` — the single source of truth for score, map highlighting, and table fill-in.
+`idle → running → ended → idle`. Language toggle is locked during `running` (a round is played in one language). Mode and game type are locked until the game is back to `idle`, because the result and share text read them. Timer counts up, driven by `Date.now() - startTime` (not an incrementing counter) so tab throttling doesn't cause drift. No time limit — a round ends only on completion or Give Up; `elapsedMs` is frozen at end and used in share text. `state.guessed` is a `Set<iso2>` — the single source of truth for score, map highlighting, and table fill-in.
 
 ### Map (`src/ui.js`)
 
@@ -72,4 +74,3 @@ Pre-built with all countries per continent (alphabetical) and revealed as guesse
 ## Reference docs
 
 - `docs/world-countries-game-spec.md` — the original implementation spec (design rationale for the 197-country set, matching pipeline, confusable families, data model). Useful for *why* decisions were made, not necessarily current line numbers.
-- `docs/ROADMAP.md` and `list.md` — informal, mixed English/French running notes on planned improvements and fixed issues. Not authoritative task trackers, just scratch notes the maintainer keeps.
