@@ -16,18 +16,24 @@ const credited = (...args) => {
   return result.type === "correct" ? result.iso2s.join() : result.type;
 };
 
-// Types letter by letter like the input box: a credited country clears the text
-function type(text, lang = "en", inMode = () => true) {
-  const indexes = buildIndexes(lang);
+// Types letter by letter, like handleInput() in src/game.js.
+// Returns the credited countries, then "+" and any letters left in the box
+// (leftover punctuation is harmless: the next answer ignores it)
+function type(text, lang = "en", inMode = () => true, field = "name") {
+  const indexes = buildIndexes(lang, field);
   const guessed = new Set();
-  let box = "";
+  let box = "", endings = [];
   for (const letter of text) {
     box += letter;
+    if (isNameEnding(box, endings)) { box = ""; endings = []; continue; }
     const iso2s = matchTyped(box, indexes, iso2 => !guessed.has(iso2) && inMode(iso2));
-    if (iso2s.length) box = "";
+    if (!iso2s.length) continue;
+    endings = nameEndings(box, indexes, iso2s);
+    box = "";
     iso2s.forEach(iso2 => guessed.add(iso2));
   }
-  return [...guessed].join();
+  const left = normalize(box);
+  return [...guessed].join() + (left && `+${left}`);
 }
 
 // Every displayed name is accepted on Enter
@@ -54,15 +60,31 @@ assert.equal(credited("austalia"), "AU");
 assert.equal(credited("noth korea"), "KP");
 assert.equal(credited("nigera"), "nomatch");
 assert.equal(credited("irak"), "nomatch");
+assert.equal(credited("Bermuda"), "nomatch");
+assert.equal(credited("Dominican"), "DO");
 for (const junk of ["d", "k", "cat", "??"]) assert.equal(credited(junk), "nomatch", junk);
 
 // As you type: no credit for a country whose name only starts the one being typed
 assert.equal(type("France"), "FR");
-assert.equal(type("Niger"), "");
+assert.equal(type("Niger"), "+niger");
 assert.equal(type("Nigeria"), "NG");
 assert.equal(type("Dominican Republic"), "DO");
 assert.equal(type("Guinea-Bissau"), "GW");
 assert.equal(type("Soudan du Sud", "fr"), "SS");
 assert.equal(type("Dominica", "en", iso2 => iso2 !== "DO"), "DM");
+
+// A short alias scores early, and the rest of the name is not left in the box
+assert.equal(type("Bosnia and Herzegovina"), "BA");
+assert.equal(type("BosniaFrance"), "BA,FR");
+assert.equal(type("Macédoine du NordNiger", "fr", iso2 => iso2 !== "NG"), "MK,NE");
+for (const lang of ["en", "fr"]) {
+  for (const field of ["name", "capital"]) {
+    for (const country of COUNTRIES) {
+      const only = iso2 => iso2 === country.iso2;
+      assert.equal(type(country[field][lang], lang, only, field), country.iso2,
+        `typing the ${lang} ${field} of ${country.iso2} leaves text in the box`);
+    }
+  }
+}
 
 console.log("Answer matching OK");
