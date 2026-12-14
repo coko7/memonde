@@ -32,6 +32,9 @@ jobs:
       - name: Build country data
         run: node tools/build-data.mjs
 
+      - name: Test answer matching
+        run: node tools/test-matching.mjs
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
