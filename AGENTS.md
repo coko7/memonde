@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## What this is
 
-MéMonde — a single-page, no-backend browser game where the player types country names to guess all 197 countries of the world as fast as possible (count-up timer, no time limit). Lives at https://coko7.github.io/memonde, deployed via GitHub Pages (`.github/workflows/`) on every push to `main`.
+MéMonde — a single-page, no-backend browser game where the player types country names to guess all 197 countries of the world as fast as possible (count-up timer, no time limit). Lives at https://coko7.github.io/memonde, deployed via GitHub Pages (`.github/workflows/`) on every push to `main`. Only the files copied in the workflow's "Collect the site files" step are published: a new file the page loads must be added there.
 
 ## Commands
 

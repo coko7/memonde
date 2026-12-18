@@ -27,10 +27,18 @@ jobs:
       - name: Test answer matching
         run: node tools/test-matching.mjs
 
-      # Catches what the matching test cannot: a broken script load order, a missing file, an error at startup
+      # Only what the page loads, so the source data, tools and docs are not published
+      - name: Collect the site files
+        run: |
+          mkdir -p _site/data
+          cp -r index.html styles.css src _site/
+          cp data/countries.js data/islands.js _site/data/
+
+      # Catches what the matching test cannot: a broken script load order, a missing file, an error at startup.
+      # Runs on _site, so a file left out of it fails here instead of on the live site
       - name: Check that the page starts
         run: |
-          python3 -m http.server 8000 &
+          python3 -m http.server 8000 --directory _site &
           sleep 1
           google-chrome --headless=new --no-sandbox --virtual-time-budget=5000 --dump-dom http://localhost:8000/ > "$RUNNER_TEMP/dom.html"
           cells=$(grep -oE '<td[^>]*data-iso2=' "$RUNNER_TEMP/dom.html" | wc -l)
@@ -41,7 +49,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: '.'
+          path: _site
 
   deploy:
     if: github.event_name != 'pull_request'
