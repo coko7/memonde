@@ -9,6 +9,7 @@ let state = {
   score: 0,
   total: 197,
   elapsedMs: 0,     // frozen when the game ends
+  newBest: false,   // set when the game ends
 };
 let indexes = null;
 let pendingEndings = []; // see nameEndings()
@@ -60,6 +61,41 @@ function updateIdlePreview() {
   state.total = total;
   scoreTargetEl.textContent = total;
   timerEl.textContent = formatTime(0);
+  updateBestDisplay();
+}
+
+/* ── Personal bests ── */
+// One per mode and game type, in either language: "Africa/capitals" → { score, ms }
+const bestKey = () => `${state.mode}/${state.gameType}`;
+
+function loadBests() {
+  try {
+    const bests = JSON.parse(loadPref("bests"));
+    return bests && typeof bests === "object" ? bests : {};
+  } catch { return {}; }
+}
+
+function getBest() {
+  const best = loadBests()[bestKey()];
+  return Number.isFinite(best?.score) && Number.isFinite(best?.ms) ? best : null;
+}
+
+// Saves the finished round if it is better: a higher score, or the same score faster
+function recordBest() {
+  const best = getBest();
+  if (!state.score) return false;
+  if (best && (state.score < best.score || (state.score === best.score && state.elapsedMs >= best.ms))) return false;
+  const bests = loadBests();
+  bests[bestKey()] = { score: state.score, ms: state.elapsedMs };
+  savePref("bests", JSON.stringify(bests));
+  return true;
+}
+
+function updateBestDisplay() {
+  const best = getBest();
+  bestEl.textContent = best
+    ? `🏆 ${STRINGS[state.language].best} ${best.score}/${getTargetCountries().length} · ${formatTime(best.ms)}`
+    : "";
 }
 
 function updatePlaceholder() {
@@ -137,6 +173,10 @@ function endGame() {
   // Mode and game type stay locked until Play Again: the result and share text depend on them
   btnEn.disabled = false;
   btnFr.disabled = false;
+
+  state.newBest = recordBest();
+  updateBestDisplay();
+  if (state.newBest) showToast(`🏆 ${STRINGS[state.language].newBest}`);
 
   const targets = getTargetCountries();
   revealMissed(state.guessed, targets);
@@ -260,6 +300,7 @@ function setLanguage(lang) {
   btnTypeCapital.textContent = STRINGS[lang].typeCapitals;
   btnShare.textContent = STRINGS[lang].share;
   btnCopySummary.textContent = STRINGS[lang].copySummary;
+  updateBestDisplay();
   applyTheme();
   buildModeOptions(lang, state.mode);
 
@@ -282,6 +323,7 @@ function setGameType(type) {
   btnTypeCapital.classList.toggle("active", type === "capitals");
 
   updatePlaceholder();
+  updateBestDisplay();
 }
 
 /* ── Share ── */
@@ -300,6 +342,7 @@ function resultHeader() {
     `🧭 ${str.mode} ${modeLabel}`,
     typeLine,
     `⏱️ ${str.timeElapsed} ${formatTime(state.elapsedMs)}`,
+    ...(state.newBest ? [`🏆 ${str.newBest}`] : []),
     "",
   ];
 }

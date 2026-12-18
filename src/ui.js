@@ -21,6 +21,8 @@ const STRINGS = {
     alreadyGot: "already got it",
     notFound: "not found",
     timeElapsed: "Time:",
+    best: "Best",
+    newBest: "New personal best!",
     theme: { system: "Theme: system", light: "Theme: light", dark: "Theme: dark" },
     continents: {
       "Africa": "Africa",
@@ -52,6 +54,8 @@ const STRINGS = {
     alreadyGot: "déjà trouvé",
     notFound: "introuvable",
     timeElapsed: "Temps :",
+    best: "Record",
+    newBest: "Nouveau record personnel !",
     theme: { system: "Thème : système", light: "Thème : clair", dark: "Thème : sombre" },
     continents: {
       "Africa": "Afrique",
@@ -68,6 +72,7 @@ const CONTINENTS = ["Africa", "Asia", "Europe", "North America", "South America"
 
 /* ── DOM refs ── */
 const timerEl = document.getElementById("timer-display");
+const bestEl = document.getElementById("best-display");
 const scoreEl = document.getElementById("score-value");
 const scoreLabelEl = document.getElementById("score-label");
 const inputEl = document.getElementById("country-input");
