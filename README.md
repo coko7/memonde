@@ -48,8 +48,3 @@ node tools/test-matching.mjs
 
 > [!WARNING]
 > This project is "vibe-coded" with [lazytrek](https://github.com/lazytrek).
-
-What I mean by "vibe-coding" is that I describe features and bugs to the AI and let it write the code, instead of writing it myself.
-
-The project started out "vibe-scaffolded": I fed the AI a technical specification, asked it to implement it, and planned to take it from there on my own.
-I have since dropped that plan, and the AI now writes the code for new changes too.
