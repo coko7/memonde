@@ -107,6 +107,17 @@
     <!-- Toast notification -->
     <div id="toast" hidden></div>
 
+    <!-- Give Up confirmation -->
+    <div id="confirm-overlay" hidden>
+      <div id="confirm-popup" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text">
+        <p id="confirm-text">Are you sure?</p>
+        <div id="confirm-actions">
+          <button id="confirm-cancel" class="secondary">Cancel</button>
+          <button id="confirm-ok" class="primary danger">Give Up</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Share/summary text popup -->
     <div id="text-popup-overlay" hidden>
       <div id="text-popup" role="dialog" aria-modal="true">

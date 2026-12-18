@@ -11,6 +11,7 @@ const STRINGS = {
     copySummary: "Copy summary",
     giveUp: "Give Up",
     giveUpConfirm: "Are you sure?",
+    cancel: "Cancel",
     playAgain: "Play Again",
     inputPlaceholder: "Type a country…",
     inputPlaceholderCapital: "Type a capital…",
@@ -41,6 +42,7 @@ const STRINGS = {
     copySummary: "Copier le résumé",
     giveUp: "Abandonner",
     giveUpConfirm: "Êtes-vous sûr ?",
+    cancel: "Annuler",
     playAgain: "Rejouer",
     inputPlaceholder: "Tapez un pays…",
     inputPlaceholderCapital: "Tapez une capitale…",
@@ -89,6 +91,9 @@ const textPopupEl = document.getElementById("text-popup");
 const textPopupOverlay = document.getElementById("text-popup-overlay");
 const textPopupContent = document.getElementById("text-popup-content");
 const textPopupClose = document.getElementById("text-popup-close");
+const confirmOverlay = document.getElementById("confirm-overlay");
+const btnConfirmCancel = document.getElementById("confirm-cancel");
+const btnConfirmOk = document.getElementById("confirm-ok");
 
 /* ── Toast ── */
 let toastHideTimeoutId = null;
@@ -131,6 +136,27 @@ textPopupOverlay.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !textPopupOverlay.hidden) hideTextPopup();
+  if (e.key === "Escape" && !confirmOverlay.hidden) hideConfirm(inputEl);
+});
+
+/* ── Give Up confirmation ── */
+function showConfirm(language) {
+  const str = STRINGS[language];
+  document.getElementById("confirm-text").textContent = str.giveUpConfirm;
+  btnConfirmCancel.textContent = str.cancel;
+  btnConfirmOk.textContent = str.giveUp;
+  confirmOverlay.hidden = false;
+  appEl.inert = true;
+  btnConfirmCancel.focus(); // so a reflex Enter does not end the round
+}
+function hideConfirm(focusEl) {
+  confirmOverlay.hidden = true;
+  appEl.inert = false;
+  focusEl.focus();
+}
+btnConfirmCancel.addEventListener("click", () => hideConfirm(inputEl));
+confirmOverlay.addEventListener("click", (e) => {
+  if (e.target === confirmOverlay) hideConfirm(inputEl);
 });
 
 /* ── Mode select ── */
