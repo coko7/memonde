@@ -13,7 +13,7 @@ No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tag
 - **Generate country data**: `node tools/build-data.mjs` — reads `data/countries.json`, writes `data/countries.js`. Run this once after cloning, and whenever the tables in that script change.
 - **Regenerate island shapes**: `node tools/build-islands.mjs` — downloads the 10m Natural Earth map and writes `data/islands.js`, which is committed. Only needed when the tables in that script change.
 - **Run locally**: `python3 -m http.server` from repo root, then open `http://localhost:8000`.
-- **Test answer matching**: `node tools/test-matching.mjs` (needs the generated data). Also runs in the deploy workflow.
+- **Test answer matching**: `node tools/test-matching.mjs` (needs the generated data). CI runs it on every pull request and before each deploy, then checks in headless Chrome that the page starts.
 
 ## Architecture
 

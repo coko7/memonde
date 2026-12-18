@@ -1,24 +1,16 @@
-name: Deploy to GitHub Pages
+name: Test and deploy
 
 on:
   push:
     branches: ["main"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -35,13 +27,38 @@ jobs:
       - name: Test answer matching
         run: node tools/test-matching.mjs
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
+      # Catches what the matching test cannot: a broken script load order, a missing file, an error at startup
+      - name: Check that the page starts
+        run: |
+          python3 -m http.server 8000 &
+          sleep 1
+          google-chrome --headless=new --no-sandbox --virtual-time-budget=5000 --dump-dom http://localhost:8000/ > "$RUNNER_TEMP/dom.html"
+          cells=$(grep -oE '<td[^>]*data-iso2=' "$RUNNER_TEMP/dom.html" | wc -l)
+          echo "Table cells: $cells"
+          test "$cells" -eq 197
 
       - name: Upload artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: '.'
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
 
       - name: Deploy to GitHub Pages
         id: deployment
