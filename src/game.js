@@ -195,7 +195,7 @@ function acceptGuess(iso2) {
   showFeedback("✓", "correct", (state.gameType === "capitals" ? country.capital : country.name)[state.language]);
   highlightCountry(iso2, "guessed");
   revealInTable(iso2);
-  updateTableHeader(state.language, state.guessed, state.mode);
+  updateTableHeader(state.language, state.guessed);
 
   if (countGuessed(country.continent, state.guessed) === continentTotals[country.continent]) {
     flashContinentHeader(country.continent);

@@ -389,17 +389,15 @@ button.secondary:active { transform: scale(0.97); }
 #continent-table th.continent-done { color: var(--correct); }
 #continent-table th.continent-done .count { color: var(--correct); opacity: 0.7; }
 
-#continent-table th.col-disabled { color: var(--text-dim); opacity: 0.45; }
-#continent-table th.col-disabled .count { color: var(--text-dim); }
-#continent-table td.col-disabled { opacity: 0.4; }
-
 @keyframes continent-complete {
   0%   { transform: scale(1); }
   25%  { transform: scale(1.15); color: var(--correct); }
   55%  { transform: scale(1.07); }
   100% { transform: scale(1); }
 }
-#continent-table th.continent-flash {
+/* Scales the label, not the cell: a full-width header would overflow the table */
+#continent-table th.continent-flash .th-label {
+  display: inline-block;
   animation: continent-complete 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
