@@ -342,7 +342,7 @@ async function initMap() {
     const cell = tableBody.querySelector(`[data-iso2="${iso2}"]`);
     if (!cell) return;
 
-    const localeName = cell.dataset.locacaleName;
+    const localeName = cell.dataset.localeName;
 
     const svgRect = event.currentTarget.getBoundingClientRect();
     showMapTooltip(localeName, event.clientX - svgRect.left, event.clientY - svgRect.top);
@@ -482,7 +482,7 @@ function buildTable(language, guessed, mode, gameType) {
         const primary = labelOf(country);
 
         td.dataset.iso2 = country.iso2;
-        td.dataset.locacaleName = primary;
+        td.dataset.localeName = primary;
         td.textContent = primary;
 
         if (isCapitals) {
