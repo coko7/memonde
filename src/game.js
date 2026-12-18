@@ -377,7 +377,7 @@ btnTypeCountry.addEventListener("click", () => setGameType("countries"));
 btnTypeCapital.addEventListener("click", () => setGameType("capitals"));
 modeSelectEl.addEventListener("change", () => setMode(modeSelectEl.value));
 
-document.getElementById("btn-theme").addEventListener("click", toggleTheme);
+document.getElementById("btn-theme").addEventListener("click", cycleTheme);
 btnShare.addEventListener("click", shareScore);
 btnCopySummary.addEventListener("click", copySummary);
 
@@ -402,9 +402,7 @@ btnCopySummary.addEventListener("click", copySummary);
   btnTypeCountry.classList.toggle("active", state.gameType === "countries");
   btnTypeCapital.classList.toggle("active", state.gameType === "capitals");
 
-  // Sync theme button icon with the theme applied by the inline <head> script
-  const theme = document.documentElement.dataset.theme || "light";
-  document.getElementById("btn-theme").textContent = theme === "dark" ? "☀️" : "🌙";
+  applyTheme();
 
   updatePlaceholder();
   btnTypeCountry.textContent = STRINGS[lang].typeCountries;

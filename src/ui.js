@@ -535,9 +535,26 @@ function showFeedback(text, type, spoken = text) {
 }
 
 /* ── Theme ── */
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  document.getElementById("btn-theme").textContent = next === "dark" ? "☀️" : "🌙";
-  savePref("theme", next);
+// "system" follows the browser setting, live; data-theme always holds the resolved light/dark.
+const THEME_ICONS = { system: "🖥️", light: "☀️", dark: "🌙" };
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const savedTheme = loadPref("theme");
+let themeMode = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system";
+
+function applyTheme() {
+  const dark = themeMode === "system" ? darkQuery.matches : themeMode === "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const btn = document.getElementById("btn-theme");
+  btn.textContent = THEME_ICONS[themeMode];
+  btn.title = `Theme: ${themeMode}`;
+  btn.setAttribute("aria-label", btn.title);
 }
+
+function cycleTheme() {
+  const modes = Object.keys(THEME_ICONS);
+  themeMode = modes[(modes.indexOf(themeMode) + 1) % modes.length];
+  savePref("theme", themeMode);
+  applyTheme();
+}
+
+darkQuery.addEventListener("change", applyTheme);
