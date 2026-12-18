@@ -254,6 +254,7 @@ function setLanguage(lang) {
   btnTypeCapital.textContent = STRINGS[lang].typeCapitals;
   btnShare.textContent = STRINGS[lang].share;
   btnCopySummary.textContent = STRINGS[lang].copySummary;
+  applyTheme();
   buildModeOptions(lang, state.mode);
 
   buildTable(state.language, state.guessed, state.mode, state.gameType);

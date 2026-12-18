@@ -19,6 +19,7 @@ const STRINGS = {
     alreadyGot: "already got it",
     notFound: "not found",
     timeElapsed: "Time:",
+    theme: { system: "Theme: system", light: "Theme: light", dark: "Theme: dark" },
     continents: {
       "Africa": "Africa",
       "Asia": "Asia",
@@ -47,6 +48,7 @@ const STRINGS = {
     alreadyGot: "déjà trouvé",
     notFound: "introuvable",
     timeElapsed: "Temps :",
+    theme: { system: "Thème : système", light: "Thème : clair", dark: "Thème : sombre" },
     continents: {
       "Africa": "Afrique",
       "Asia": "Asie",
@@ -546,7 +548,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const btn = document.getElementById("btn-theme");
   btn.textContent = THEME_ICONS[themeMode];
-  btn.title = `Theme: ${themeMode}`;
+  btn.title = STRINGS[document.documentElement.lang].theme[themeMode]; // <html lang> holds the current language
   btn.setAttribute("aria-label", btn.title);
 }
 
