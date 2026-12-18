@@ -135,6 +135,14 @@ body {
   transition: color 0.3s;
 }
 
+#best-display {
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
 #score-display {
   font-weight: 600;
   color: var(--text-dim);
@@ -527,4 +535,8 @@ button.secondary:active { transform: scale(0.97); }
   #input-wrap {
     flex-basis: 100%;
   }
+
+  /* Three items do not fit in one row: the best gets its own line, empty when there is none */
+  #score-bar { flex-wrap: wrap; }
+  #best-display { order: 3; flex-basis: 100%; text-align: center; font-size: 0.75rem; }
 }

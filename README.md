@@ -13,6 +13,7 @@ Type a country name, hit Enter, and watch it light up on the map. The clock coun
 - **Alternate names** — common aliases accepted (USA, Burma, Ivory Coast, DRC…)
 - **EN / FR** — switch between English and French; only the selected language's names count
 - **Interactive map** — guessed countries highlight green, missed ones reveal in red at the end; scroll to zoom, drag to pan
+- **Personal bests** — your best score and time for each mode and game type, kept in your browser
 - **System / light / dark theme** — follows your browser setting by default; switch in the top bar
 
 ## 🌐 Play online
