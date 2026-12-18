@@ -47,13 +47,9 @@ node tools/test-matching.mjs
 ## 🤖 AI Usage Disclaimer
 
 > [!WARNING]
-> This project was "vibe-scaffolded" with [Claude Code](https://claude.ai/code) (Anthropic AI).
+> This project is "vibe-coded" with [lazytrek](https://github.com/lazytrek).
 
-What I mean by "vibe-scaffolding" is that I used AI to generate the project by feeding it a technical specification and asking the AI to implement it.
-After that, I keep the usage of AI to a minimum and focus on getting familiar with the code to regain control over it.
+What I mean by "vibe-coding" is that I describe features and bugs to the AI and let it write the code, instead of writing it myself.
 
-I find that the hardest thing when it comes to programming is starting new projects.
-Using AI to take me from 0 to 1 very quickly allows me to gain some momentum so that I can get the project from 1 to 100 on my own.
-
-I am still experimenting with this approach but so far I don't dislike it.
-This allows me to tackle projects that I would have otherwise avoided due to lack of time or motivation ([Writer's block](https://en.wikipedia.org/wiki/Writer%27s_block)).
+The project started out "vibe-scaffolded": I fed the AI a technical specification, asked it to implement it, and planned to take it from there on my own.
+I have since dropped that plan, and the AI now writes the code for new changes too.
