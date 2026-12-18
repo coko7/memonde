@@ -428,36 +428,50 @@ function revealMissed(guessed, targets) {
 const hiddenCellContent = {};
 
 function buildTable(language, guessed, mode, gameType) {
-  const columns = CONTINENTS;
+  const continents = mode === "world" ? CONTINENTS : [mode];
   tableHeader.innerHTML = "";
   tableBody.innerHTML = "";
 
-  // Header
-  for (const continent of columns) {
+  // Header: one per continent, or one across the whole table for a single continent
+  for (const continent of continents) {
     const th = document.createElement("th");
     th.dataset.continent = continent;
+    th.colSpan = CONTINENTS.length / continents.length;
     tableHeader.appendChild(th);
   }
-  updateTableHeader(language, guessed, mode);
+  updateTableHeader(language, guessed);
 
-  // Sort each column by the label it displays (capital or country name, in the current language)
+  // Sort each continent by the label it displays (capital or country name, in the current language)
   const isCapitals = gameType === "capitals";
   const labelOf = country => isCapitals ? country.capital[language] : country.name[language];
-  const sortedCountries = {};
-  for (const continent of columns) {
-    sortedCountries[continent] = [...continentCountries[continent]]
-      .sort((a, b) => labelOf(a).localeCompare(labelOf(b), language));
+  const sorted = continents.map(continent => [...continentCountries[continent]]
+    .sort((a, b) => labelOf(a).localeCompare(labelOf(b), language)));
+
+  // World: a column per continent. One continent: its list spread over as many columns,
+  // top to bottom then left to right, the longer columns first
+  let columns = sorted;
+  if (mode !== "world") {
+    const list = sorted[0];
+    const count = CONTINENTS.length;
+    const base = Math.floor(list.length / count);
+    const extra = list.length % count;
+    let start = 0;
+    columns = Array.from({ length: count }, (_, i) => {
+      const end = start + base + (i < extra ? 1 : 0);
+      const column = list.slice(start, end);
+      start = end;
+      return column;
+    });
   }
 
   // Pre-fill all cells in alphabetical order; withhold the text of unguessed ones
-  const maxRows = Math.max(...columns.map(continent => sortedCountries[continent].length));
+  const maxRows = Math.max(...columns.map(column => column.length));
   for (let i = 0; i < maxRows; i++) {
     const tr = tableBody.insertRow();
 
-    for (const continent of columns) {
-      const country = sortedCountries[continent][i];
+    for (const column of columns) {
+      const country = column[i];
       const td = tr.insertCell();
-      if (mode !== "world" && continent !== mode) td.classList.add("col-disabled");
 
       if (country) {
         const primary = labelOf(country);
@@ -492,16 +506,15 @@ function buildTable(language, guessed, mode, gameType) {
   }
 }
 
-function updateTableHeader(language, guessed, mode) {
+function updateTableHeader(language, guessed) {
   const str = STRINGS[language];
   for (const continent of CONTINENTS) {
     const th = tableHeader.querySelector(`[data-continent="${continent}"]`);
     if (!th) continue;
 
     const guessedCount = countGuessed(continent, guessed);
-    th.innerHTML = `${str.continents[continent]}<span class="count">${guessedCount}/${continentTotals[continent]}</span>`;
+    th.innerHTML = `<span class="th-label">${str.continents[continent]}<span class="count">${guessedCount}/${continentTotals[continent]}</span></span>`;
     th.classList.toggle("continent-done", guessedCount === continentTotals[continent]);
-    th.classList.toggle("col-disabled", mode !== "world" && continent !== mode);
   }
 }
 
