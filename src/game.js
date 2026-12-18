@@ -13,6 +13,7 @@ let state = {
 let indexes = null;
 let pendingEndings = []; // see nameEndings()
 let timerInterval = null;
+let giveUpTimeout = null; // set while Give Up waits for its confirming click
 
 // Per-continent country lists (derived from COUNTRIES)
 const continentCountries = {}; // continent → [country]
@@ -125,6 +126,8 @@ function startGame() {
 
 function endGame() {
   clearInterval(timerInterval);
+  clearTimeout(giveUpTimeout);
+  giveUpTimeout = null;
   state.status = "ended";
   state.elapsedMs = Date.now() - state.startTime;
   timerEl.textContent = formatTime(state.elapsedMs);
@@ -143,6 +146,16 @@ function endGame() {
   revealMissedInTable(state.guessed, targets);
   btnShare.hidden = false;
   btnCopySummary.hidden = false;
+}
+
+// Start and Give Up are the same button: a double click on Start or a stray click must not end the round
+function giveUp() {
+  if (giveUpTimeout) return endGame();
+  btnAction.textContent = STRINGS[state.language].giveUpConfirm;
+  giveUpTimeout = setTimeout(() => {
+    giveUpTimeout = null;
+    btnAction.textContent = STRINGS[state.language].giveUp;
+  }, 3000);
 }
 
 function resetToIdle() {
@@ -363,7 +376,7 @@ async function copySummary() {
 /* ── Event wiring ── */
 btnAction.addEventListener("click", () => {
   if (state.status === "idle") startGame();
-  else if (state.status === "running") endGame();
+  else if (state.status === "running") giveUp();
   else if (state.status === "ended") resetToIdle();
 });
 
@@ -380,6 +393,9 @@ modeSelectEl.addEventListener("change", () => setMode(modeSelectEl.value));
 
 document.getElementById("btn-theme").addEventListener("click", cycleTheme);
 btnShare.addEventListener("click", shareScore);
+window.addEventListener("beforeunload", e => {
+  if (state.status === "running") e.preventDefault(); // asks before a reload or back loses the round
+});
 btnCopySummary.addEventListener("click", copySummary);
 
 /* ── Init ── */
