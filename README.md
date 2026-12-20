@@ -20,7 +20,7 @@ Type a country name, hit Enter, and watch it light up on the map. The clock coun
 
 A live version of the game is available at: [coko7.github.io/memonde](https://coko7.github.io/memonde)
 
-There is no backend, so you can play while offline provided your browser has downloaded the files.
+There is no backend, and your browser saves the game on your first visit: after that you can open, refresh and play it offline.
 
 ## 🏠 Running locally
 

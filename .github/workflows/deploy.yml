@@ -27,11 +27,14 @@ jobs:
       - name: Test answer matching
         run: node tools/test-matching.mjs
 
+      - name: Test offline file list
+        run: node tools/test-offline.mjs
+
       # Only what the page loads, so the source data, tools and docs are not published
       - name: Collect the site files
         run: |
           mkdir -p _site/data
-          cp -r index.html styles.css src _site/
+          cp -r index.html styles.css sw.js src _site/
           cp data/countries.js data/islands.js _site/data/
 
       # Catches what the matching test cannot: a broken script load order, a missing file, an error at startup.

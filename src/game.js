@@ -480,4 +480,7 @@ btnCopySummary.addEventListener("click", copySummary);
     console.error("Playing without the map:", err);
   }
   btnAction.disabled = false;
+
+  // After the map, so saving the files for offline play does not slow the first load
+  navigator.serviceWorker?.register("sw.js").catch(err => console.warn("No offline play:", err));
 })();
