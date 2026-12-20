@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## What this is
 
-MéMonde — a single-page, no-backend browser game where the player types country names to guess all 197 countries of the world as fast as possible (count-up timer, no time limit). Lives at https://coko7.github.io/memonde, deployed via GitHub Pages (`.github/workflows/`) on every push to `main`. Only the files copied in the workflow's "Collect the site files" step are published: a new file the page loads must be added there.
+MéMonde — a single-page, no-backend browser game where the player types country names to guess all 197 countries of the world as fast as possible (count-up timer, no time limit). Lives at https://coko7.github.io/memonde, deployed via GitHub Pages (`.github/workflows/`) on every push to `main`. Only the files copied in the workflow's "Collect the site files" step are published: a new file the page loads must be added there, and to `FILES` in `sw.js`.
 
 ## Commands
 
@@ -14,6 +14,7 @@ No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tag
 - **Regenerate island shapes**: `node tools/build-islands.mjs` — downloads the 10m Natural Earth map and writes `data/islands.js`, which is committed. Only needed when the tables in that script change.
 - **Run locally**: `python3 -m http.server` from repo root, then open `http://localhost:8000`.
 - **Test answer matching**: `node tools/test-matching.mjs` (needs the generated data). CI runs it on every pull request and before each deploy, then checks in headless Chrome that the page starts.
+- **Test the offline file list**: `node tools/test-offline.mjs` — fails if `FILES` in `sw.js` differs from what the page loads. CI runs it too.
 
 ## Architecture
 
@@ -29,6 +30,10 @@ src/game.js             → game state machine, event wiring, init
 ```
 
 Everything is globals off `window` — no imports/exports. Load order in `index.html` is load-bearing: `game.js` uses functions/DOM refs defined by `ui.js` and `utils.js`, and reads `window.COUNTRIES` populated by `data/countries.js`.
+
+### Offline play (`sw.js`)
+
+A service worker, registered at the end of `init()`, saves every file in `FILES` (CDN scripts and world map included) on the first visit. It always tries the network first and uses the saved copy only when that fails, so a deploy shows immediately and there is no cache version to bump.
 
 ### Data pipeline (`tools/build-data.mjs`)
 
