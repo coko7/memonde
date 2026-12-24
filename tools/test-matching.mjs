@@ -78,6 +78,10 @@ assert.equal(type("Dominica", "en", iso2 => iso2 !== "DO"), "DM");
 // A short alias scores early, and the rest of the name is not left in the box
 assert.equal(type("Bosnia and Herzegovina"), "BA");
 assert.equal(type("BosniaFrance"), "BA,FR");
+assert.equal(type("Bosnia-HerzegovinaFrance"), "BA,FR");
+assert.equal(type("Trinidad & TobagoFrance"), "TT,FR");
+assert.equal(type("St Vincent & the GrenadinesFrance"), "VC,FR");
+assert.equal(type("Trinité & TobagoFrance", "fr"), "TT,FR");
 assert.equal(type("Macédoine du NordNiger", "fr", iso2 => iso2 !== "NG"), "MK,NE");
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {

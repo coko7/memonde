@@ -143,11 +143,13 @@ function matchTyped(raw, indexes, isOpen) {
 
 // A short alias scores before the full name is typed: "Bosnia" leaves "and Herzegovina"
 // to come. Returns those endings, so that they can be cleared instead of left as junk.
+// Also without the "and"/"et", for "Bosnia-Herzegovina" or "Trinidad & Tobago"
 function nameEndings(typed, indexes, iso2s) {
   const key = normalize(typed);
   return indexes.fuzzyList
     .filter(({ iso2, name }) => iso2s.includes(iso2) && name !== key && name.startsWith(key))
-    .map(({ name }) => name.slice(key.length));
+    .map(({ name }) => name.slice(key.length))
+    .flatMap(ending => [ending, ending.replace(/^(and|et)/, "")]);
 }
 
 // False while a longer ending is still possible ("Rep" may become "Republic")
