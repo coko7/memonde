@@ -185,7 +185,7 @@ function buildModeOptions(language, selectedMode) {
 }
 
 /* ── Map ── */
-let pathByNumeric = {};
+let pathByIso2 = {};
 let dotByIso2 = {};
 let pathsByParent = {}; // parentIso2 → [element] for dependent territories
 let mapSvg, mapZoom, mapPathGen, mapWidth, mapHeight;
@@ -281,7 +281,7 @@ async function initMap() {
       if (iso2) {
         this.dataset.iso2 = iso2;
         this.classList.add("in-set");
-        pathByNumeric[+d.id] = this;
+        pathByIso2[iso2] = this;
         const country = window.COUNTRIES.find(c => c.iso2 === iso2);
         if (country) featuresByContinent[country.continent].push(d);
       } else {
@@ -402,17 +402,14 @@ function focusMapOnContinent(mode) {
 
 function updateMapModeDimming(mode) {
   document.querySelectorAll("#world-map path[data-iso2], #world-map circle.dot-marker").forEach(el => {
-    const country = window.COUNTRIES.find(c => c.iso2 === el.dataset.iso2);
+    const country = dataset.byIso2.get(el.dataset.iso2);
     const dim = mode !== "world" && country && country.continent !== mode;
     el.classList.toggle("out-of-mode", dim);
   });
 }
 
 function highlightCountry(iso2, cls) {
-  const country = window.COUNTRIES.find(x => x.iso2 === iso2);
-  if (!country) return;
-
-  const path = pathByNumeric[country.numeric];
+  const path = pathByIso2[iso2];
   const dot = dotByIso2[iso2];
 
   if (path) path.classList.add(cls);
@@ -433,7 +430,7 @@ function revealMissed(guessed, targets) {
 const hiddenCellContent = {};
 
 function buildTable(language, guessed, mode, gameType) {
-  const continents = mode === "world" ? CONTINENTS : [mode];
+  const continents = mode === "world" ? dataset.continents : [mode];
   tableHeader.innerHTML = "";
   tableBody.innerHTML = "";
 
@@ -449,7 +446,7 @@ function buildTable(language, guessed, mode, gameType) {
   // Sort each continent by the label it displays (capital or country name, in the current language)
   const isCapitals = gameType === "capitals";
   const labelOf = country => isCapitals ? country.capital[language] : country.name[language];
-  const sorted = continents.map(continent => [...continentCountries[continent]]
+  const sorted = continents.map(continent => [...dataset.byContinent[continent]]
     .sort((a, b) => labelOf(a).localeCompare(labelOf(b), language)));
 
   // World: a column per continent. One continent: its list spread over as many columns,
@@ -513,13 +510,13 @@ function buildTable(language, guessed, mode, gameType) {
 
 function updateTableHeader(language, guessed) {
   const str = STRINGS[language];
-  for (const continent of CONTINENTS) {
+  for (const continent of dataset.continents) {
     const th = tableHeader.querySelector(`[data-continent="${continent}"]`);
     if (!th) continue;
 
     const guessedCount = countGuessed(continent, guessed);
-    th.innerHTML = `<span class="th-label">${str.continents[continent]}<span class="count">${guessedCount}/${continentTotals[continent]}</span></span>`;
-    th.classList.toggle("continent-done", guessedCount === continentTotals[continent]);
+    th.innerHTML = `<span class="th-label">${str.continents[continent]}<span class="count">${guessedCount}/${dataset.byContinent[continent].length}</span></span>`;
+    th.classList.toggle("continent-done", guessedCount === dataset.byContinent[continent].length);
   }
 }
 

@@ -10,7 +10,7 @@ for (const file of ["../data/countries.js", "../src/utils.js"]) {
 }
 
 const enter = (text, lang = "en", field = "name", guessed = new Set()) =>
-  matchInput(text, buildIndexes(lang, field), guessed);
+  matchInput(text, buildIndexes(COUNTRIES, lang, field), guessed);
 const credited = (...args) => {
   const result = enter(...args);
   return result.type === "correct" ? result.iso2s.join() : result.type;
@@ -20,7 +20,7 @@ const credited = (...args) => {
 // Returns the credited countries, then "+" and any letters left in the box
 // (leftover punctuation is harmless: the next answer ignores it)
 function type(text, lang = "en", inMode = () => true, field = "name") {
-  const indexes = buildIndexes(lang, field);
+  const indexes = buildIndexes(COUNTRIES, lang, field);
   const guessed = new Set();
   let box = "", endings = [];
   for (const letter of text) {

@@ -63,11 +63,11 @@ function levenshtein(a, b) {
 }
 
 
-function buildIndexes(lang, field = "name") {
+function buildIndexes(countries, lang, field = "name") {
   const exactIndex = new Map(); // normName → [iso2] (several when countries share a capital)
   const fuzzyList = [];         // [{iso2, name}]
 
-  for (const country of window.COUNTRIES) {
+  for (const country of countries) {
     const canonicalName = normalize(country[field][lang]);
     exactIndex.set(canonicalName, [...(exactIndex.get(canonicalName) || []), country.iso2]);
     fuzzyList.push({ iso2: country.iso2, name: canonicalName });
