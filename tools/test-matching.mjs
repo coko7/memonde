@@ -65,6 +65,11 @@ assert.equal(credited("noth korea"), "KP");
 assert.equal(credited("nigera"), "nomatch");
 assert.equal(credited("irak"), "nomatch");
 assert.equal(credited("Bermuda"), "nomatch");
+assert.equal(credited("Guyane", "fr"), "nomatch"); // French Guiana
+assert.equal(credited("Saint-Martin", "fr"), "nomatch");
+assert.equal(credited("Saint-Martin", "fr", "capital"), "nomatch");
+assert.equal(credited("Guyanna", "fr"), "GY");
+assert.equal(credited("Saint-Marrin", "fr"), "SM");
 assert.equal(credited("Dominican"), "DO");
 for (const junk of ["d", "k", "cat", "??"]) assert.equal(credited(junk), "nomatch", junk);
 
