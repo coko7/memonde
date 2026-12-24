@@ -174,6 +174,7 @@ confirmOverlay.addEventListener("click", (e) => {
 /* ── Mode select ── */
 function buildModeOptions(language, selectedMode) {
   const str = STRINGS[language];
+  modeSelectEl.setAttribute("aria-label", str.mode);
   modeSelectEl.innerHTML = "";
 
   const worldOpt = document.createElement("option");
