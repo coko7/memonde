@@ -314,6 +314,12 @@ function handleInput() {
   pendingEndings = nameEndings(raw, indexes, iso2s);
 }
 
+// The colour alone would not tell screen readers which button is selected
+function setPressed(btn, pressed) {
+  btn.classList.toggle("active", pressed);
+  btn.setAttribute("aria-pressed", pressed);
+}
+
 /* ── Language toggle ── */
 function setLanguage(lang) {
   if (state.status === "running") return;
@@ -321,8 +327,8 @@ function setLanguage(lang) {
   state.language = lang;
   savePref("language", lang);
   document.documentElement.lang = lang;
-  btnEn.classList.toggle("active", lang === "en");
-  btnFr.classList.toggle("active", lang === "fr");
+  setPressed(btnEn, lang === "en");
+  setPressed(btnFr, lang === "fr");
 
   scoreLabelEl.textContent = STRINGS[lang].score;
   updateTypeTexts();
@@ -347,8 +353,8 @@ function setGameType(type) {
 
   state.gameType = type;
   savePref("gameType", type);
-  btnTypeCountry.classList.toggle("active", type === "countries");
-  btnTypeCapital.classList.toggle("active", type === "capitals");
+  setPressed(btnTypeCountry, type === "countries");
+  setPressed(btnTypeCapital, type === "capitals");
 
   updateTypeTexts();
   updateBestDisplay();
@@ -473,8 +479,8 @@ btnCopySummary.addEventListener("click", copySummary);
   const lang = STRINGS[savedLang] ? savedLang : (navigator.language.startsWith("fr") ? "fr" : "en");
   state.language = lang;
   document.documentElement.lang = lang;
-  btnEn.classList.toggle("active", lang === "en");
-  btnFr.classList.toggle("active", lang === "fr");
+  setPressed(btnEn, lang === "en");
+  setPressed(btnFr, lang === "fr");
 
   // Mode: saved preference → default 'world'
   const savedMode = loadPref("mode");
@@ -484,8 +490,8 @@ btnCopySummary.addEventListener("click", copySummary);
   // Game type: saved preference → default 'countries'
   const savedGameType = loadPref("gameType");
   state.gameType = savedGameType === "capitals" ? "capitals" : "countries";
-  btnTypeCountry.classList.toggle("active", state.gameType === "countries");
-  btnTypeCapital.classList.toggle("active", state.gameType === "capitals");
+  setPressed(btnTypeCountry, state.gameType === "countries");
+  setPressed(btnTypeCapital, state.gameType === "capitals");
 
   applyTheme();
 
