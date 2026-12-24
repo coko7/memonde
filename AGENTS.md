@@ -56,7 +56,7 @@ When adding/adjusting a country's accepted names, edit `ALIASES`/`OVERRIDES` in 
 Input matching order on Enter (`matchInput`):
 
 1. **Normalize** both input and candidates: lowercase, strip accents (NFD), drop everything that is not a letter or digit, spaces included.
-2. **Exact match** against `exactIndex` (canonical names + aliases, built per-language via `buildIndexes(lang)`). It maps each name to an array of iso2s: a shared capital lists several, and one answer credits every not-yet-guessed country on it (`matchInput` returns them as `iso2s`).
+2. **Exact match** against `exactIndex` (canonical names + aliases, built per-language via `buildIndexes(countries, lang)`). It maps each name to an array of iso2s: a shared capital lists several, and one answer credits every not-yet-guessed country on it (`matchInput` returns them as `iso2s`).
 3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤7 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart.
 
 While typing (`matchTyped`), only exact names count, and a name that starts a longer name of another open country is held back: "Niger" waits for Enter as long as Nigeria is still to find. Short aliases score early ("Bosnia"), so `nameEndings` lists what may still be typed ("and Herzegovina") and `handleInput` clears it instead of leaving junk for the next answer.
@@ -67,7 +67,7 @@ Indexes are rebuilt whenever the language toggles (EN/FR are fully separate acce
 
 ### Game state machine (`src/game.js`)
 
-`idle → running → ended → idle`. Language toggle is locked during `running` (a round is played in one language). Mode and game type are locked until the game is back to `idle`, because the result and share text read them. Timer counts up, driven by `Date.now() - startTime` (not an incrementing counter) so tab throttling doesn't cause drift. No time limit — a round ends only on completion or Give Up; `elapsedMs` is frozen at end and used in share text. `state.guessed` is a `Set<iso2>` — the single source of truth for score, map highlighting, and table fill-in.
+`idle → running → ended → idle`. Language toggle is locked during `running` (a round is played in one language). Mode and game type are locked until the game is back to `idle`, because the result and share text read them. Timer counts up, driven by `Date.now() - startTime` (not an incrementing counter) so tab throttling doesn't cause drift. No time limit — a round ends only on completion or Give Up; `elapsedMs` is frozen at end and used in share text. `dataset` holds the countries being played and their continents: game, table and matching read it, never `window.COUNTRIES`; only `initMap()` does, because it draws the world map. `state.guessed` is a `Set<iso2>` — the single source of truth for score, map highlighting, and table fill-in.
 
 ### Map (`src/ui.js`)
 

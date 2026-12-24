@@ -15,15 +15,19 @@ let indexes = null;
 let pendingEndings = []; // see nameEndings()
 let timerInterval = null;
 
-// Per-continent country lists (derived from COUNTRIES)
-const continentCountries = {}; // continent → [country]
-for (const continent of CONTINENTS) continentCountries[continent] = [];
-for (const country of window.COUNTRIES) continentCountries[country.continent].push(country);
-
-// Sort alphabetically for stable display
-for (const continent of CONTINENTS) {
-  continentCountries[continent].sort((a, b) => a.name.en.localeCompare(b.name.en));
+/* ── Dataset ── */
+function makeDataset(countries, continents) {
+  const byContinent = {}; // continent → [country], sorted for stable display
+  for (const continent of continents) {
+    byContinent[continent] = countries
+      .filter(c => c.continent === continent)
+      .sort((a, b) => a.name.en.localeCompare(b.name.en));
+  }
+  return { countries, continents, byContinent, byIso2: new Map(countries.map(c => [c.iso2, c])) };
 }
+
+// What the game is played on: read this, not window.COUNTRIES, except to draw the world map
+let dataset = makeDataset(window.COUNTRIES, CONTINENTS);
 
 const CONTINENT_EMOJIS = {
   "Africa": "🌍",
@@ -34,26 +38,21 @@ const CONTINENT_EMOJIS = {
   "South America": "🌎",
 };
 
-const continentTotals = {}; // continent → total
-for (const continent of CONTINENTS) {
-  continentTotals[continent] = continentCountries[continent].length;
-}
-
 function getTargetCountries() {
-  return state.mode === "world" ? window.COUNTRIES : continentCountries[state.mode];
+  return state.mode === "world" ? dataset.countries : dataset.byContinent[state.mode];
 }
 
 function getPlayedContinents() {
-  return state.mode === "world" ? CONTINENTS : [state.mode];
+  return state.mode === "world" ? dataset.continents : [state.mode];
 }
 
 function isInMode(iso2) {
   if (state.mode === "world") return true;
-  return window.COUNTRIES.find(c => c.iso2 === iso2)?.continent === state.mode;
+  return dataset.byIso2.get(iso2)?.continent === state.mode;
 }
 
 function countGuessed(continent, guessed) {
-  return continentCountries[continent].filter(c => guessed.has(c.iso2)).length;
+  return dataset.byContinent[continent].filter(c => guessed.has(c.iso2)).length;
 }
 
 function updateIdlePreview() {
@@ -128,7 +127,7 @@ function startGame() {
   state.startTime = Date.now();
   pendingEndings = [];
 
-  indexes = buildIndexes(state.language, state.gameType === "capitals" ? "capital" : "name");
+  indexes = buildIndexes(dataset.countries, state.language, state.gameType === "capitals" ? "capital" : "name");
 
   // Reset map
   document.querySelectorAll("#world-map path, #world-map circle.dot-marker").forEach(el => {
@@ -231,13 +230,13 @@ function acceptGuess(iso2) {
   inputEl.value = "";
   pendingEndings = [];
 
-  const country = window.COUNTRIES.find(c => c.iso2 === iso2);
+  const country = dataset.byIso2.get(iso2);
   showFeedback("✓", "correct", (state.gameType === "capitals" ? country.capital : country.name)[state.language]);
   highlightCountry(iso2, "guessed");
   revealInTable(iso2);
   updateTableHeader(state.language, state.guessed);
 
-  if (countGuessed(country.continent, state.guessed) === continentTotals[country.continent]) {
+  if (countGuessed(country.continent, state.guessed) === dataset.byContinent[country.continent].length) {
     flashContinentHeader(country.continent);
   }
 
@@ -353,7 +352,7 @@ async function shareScore() {
 
   for (const continent of getPlayedContinents()) {
     const count = countGuessed(continent, state.guessed);
-    lines.push(`${CONTINENT_EMOJIS[continent]} ${str.continents[continent]}: ${count} / ${continentTotals[continent]}`);
+    lines.push(`${CONTINENT_EMOJIS[continent]} ${str.continents[continent]}: ${count} / ${dataset.byContinent[continent].length}`);
   }
 
   const text = lines.join("\n");
@@ -387,7 +386,7 @@ async function copySummary() {
 
   for (const continent of getPlayedContinents()) {
     // Same order as the table: by displayed label, in the current language
-    const countries = [...continentCountries[continent]]
+    const countries = [...dataset.byContinent[continent]]
       .sort((a, b) => labelOf(a).localeCompare(labelOf(b), lang));
     const guessed = countries.filter(c => state.guessed.has(c.iso2));
     const missed = countries.filter(c => !state.guessed.has(c.iso2));
