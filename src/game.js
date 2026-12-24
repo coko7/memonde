@@ -160,11 +160,6 @@ function startGame() {
 
   indexes = buildIndexes(dataset.countries, state.language, state.gameType === "capitals" ? "capital" : "name");
 
-  // Reset map
-  document.querySelectorAll("#world-map path, #world-map circle.dot-marker").forEach(el => {
-    el.classList.remove("guessed", "missed");
-  });
-
   buildTable(state.language, state.guessed, state.mode, state.gameType);
 
   // UI
