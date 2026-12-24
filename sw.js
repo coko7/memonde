@@ -29,18 +29,14 @@ self.addEventListener("fetch", event => {
   }
 });
 
-// The network comes first, so a new version shows as soon as it is deployed
+// The network comes first, so a new version shows as soon as it is deployed.
+// The saved copy replaces a failed request, but also an error page from the server
 async function networkFirst(event, url) {
-  try {
-    const response = await fetch(event.request);
-    if (response.ok) {
-      const copy = response.clone();
-      event.waitUntil(caches.open(CACHE).then(cache => cache.put(url, copy)));
-    }
+  const response = await fetch(event.request).catch(() => Response.error());
+  if (response.ok) {
+    const copy = response.clone();
+    event.waitUntil(caches.open(CACHE).then(cache => cache.put(url, copy)));
     return response;
-  } catch (err) {
-    const saved = await (await caches.open(CACHE)).match(url);
-    if (saved) return saved;
-    throw err;
   }
+  return (await (await caches.open(CACHE)).match(url)) || response;
 }
