@@ -14,8 +14,10 @@ const STRINGS = {
     cancel: "Cancel",
     playAgain: "Play Again",
     inputPlaceholder: "Type a country…",
+    inputPlaceholderState: "Type a state…",
     inputPlaceholderCapital: "Type a capital…",
     typeCountries: "Countries",
+    typeStates: "States",
     typeCapitals: "Capitals",
     gameTypeLabel: "Type:",
     alreadyGot: "already got it",
@@ -31,6 +33,7 @@ const STRINGS = {
       "North America": "N. America",
       "South America": "S. America",
       "Oceania": "Oceania",
+      "us-states": "US states",
     },
   },
   fr: {
@@ -47,8 +50,10 @@ const STRINGS = {
     cancel: "Annuler",
     playAgain: "Rejouer",
     inputPlaceholder: "Tapez un pays…",
+    inputPlaceholderState: "Tapez un État…",
     inputPlaceholderCapital: "Tapez une capitale…",
     typeCountries: "Pays",
+    typeStates: "États",
     typeCapitals: "Capitales",
     gameTypeLabel: "Type :",
     alreadyGot: "déjà trouvé",
@@ -64,11 +69,13 @@ const STRINGS = {
       "North America": "Amér. Nord",
       "South America": "Amér. Sud",
       "Oceania": "Océanie",
+      "us-states": "États américains",
     },
   },
 };
 
 const CONTINENTS = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"];
+const US_MODE = "us-states"; // a mode of its own: World does not include it
 
 /* ── DOM refs ── */
 const timerEl = document.getElementById("timer-display");
@@ -174,7 +181,7 @@ function buildModeOptions(language, selectedMode) {
   worldOpt.textContent = str.world;
   modeSelectEl.appendChild(worldOpt);
 
-  for (const continent of CONTINENTS) {
+  for (const continent of [...CONTINENTS, US_MODE]) {
     const opt = document.createElement("option");
     opt.value = continent;
     opt.textContent = str.continents[continent];
@@ -189,6 +196,8 @@ let pathByIso2 = {};
 let dotByIso2 = {};
 let pathsByParent = {}; // parentIso2 → [element] for dependent territories
 let mapSvg, mapZoom, mapPathGen, mapWidth, mapHeight;
+const mapGroups = {}; // "world" | "us" → <g> selection, only one is visible
+const mapLoads = {};  // "world" | "us" → promise, settled once the map is drawn
 const featuresByContinent = {}; // continent → [GeoJSON feature], playable countries only
 for (const continent of CONTINENTS) featuresByContinent[continent] = [];
 
@@ -224,38 +233,108 @@ const MICRO_DOTS = {
   LI: [9.555, 47.141], AD: [1.602, 42.547],
 };
 
-async function initMap() {
-  // Start is disabled until this settles, so never wait forever
-  const world = await d3.json(
-    "https://cdn.jsdelivr.net/npm/visionscarto-world-atlas@1.0.1/world/110m.json",
-    { signal: AbortSignal.timeout(15000) }
-  );
-  const countries110m = topojson.feature(world, world.objects.countries);
+function setupMap() {
   const svgEl = document.getElementById("world-map");
-  const width = svgEl.clientWidth;
-  const height = svgEl.clientHeight;
-
-  // Rotated so the map is cut at 169°W: Samoa and Tonga stay next to the rest of Oceania
-  const projection = d3.geoNaturalEarth1()
-    .rotate([-11, 0])
-    .fitSize([width, height], countries110m);
-  const path = d3.geoPath().projection(projection);
-  mapPathGen = path;
-  mapWidth = width;
-  mapHeight = height;
+  const width = mapWidth = svgEl.clientWidth;
+  const height = mapHeight = svgEl.clientHeight;
 
   const svg = d3.select("#world-map")
     .attr("viewBox", `0 0 ${width} ${height}`)
     .attr("preserveAspectRatio", "xMidYMid meet");
   mapSvg = svg;
 
-  // Ocean background — stays outside the zoom group so it always fills
+  // Ocean background — stays outside the zoom groups so it always fills
   svg.append("rect")
     .attr("id", "ocean-bg")
     .attr("width", width).attr("height", height);
 
-  // All country paths live in a group that receives the zoom transform
-  const mapGroup = svg.append("g").attr("id", "map-group");
+  // The paths of each map live in a group that receives the zoom transform
+  for (const name of ["world", "us"]) mapGroups[name] = svg.append("g");
+
+  // Zoom behaviour
+  const zoom = d3.zoom()
+    .scaleExtent([1, 10])
+    .translateExtent([[0, 0], [width, height]])
+    .on("zoom", event => {
+      for (const group of Object.values(mapGroups)) group.attr("transform", event.transform);
+      hideMapTooltip();
+    });
+  mapZoom = zoom;
+
+  svg.call(zoom);
+
+  // Double-click resets to initial view instead of zooming in
+  svg.on("dblclick.zoom", () => {
+    svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity);
+  });
+
+  // Show country name on click for guessed/missed countries
+  svg.on("click", (event) => {
+    const target = event.target;
+    const iso2 = target.dataset.iso2;
+    if (!iso2) return;
+    if (!target.classList.contains("guessed") && !target.classList.contains("missed")) return;
+
+    const cell = tableBody.querySelector(`[data-iso2="${iso2}"]`);
+    if (!cell) return;
+
+    const localeName = cell.dataset.localeName;
+
+    const svgRect = event.currentTarget.getBoundingClientRect();
+    showMapTooltip(localeName, event.clientX - svgRect.left, event.clientY - svgRect.top);
+  });
+}
+
+// Shows one map, and downloads and draws it the first time
+function showMap(name) {
+  if (!mapSvg) setupMap();
+  for (const [key, group] of Object.entries(mapGroups)) {
+    group.style("display", key === name ? null : "none");
+  }
+  mapLoads[name] ??= (name === "us" ? drawStates() : drawWorld()).catch(err => {
+    delete mapLoads[name]; // so the next mode change tries again
+    throw err;
+  });
+  return mapLoads[name];
+}
+
+async function drawStates() {
+  // Already projected, with Alaska and Hawaii moved below the mainland: it only needs scaling
+  const us = await d3.json(
+    "https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-albers-10m.json",
+    { signal: AbortSignal.timeout(15000) }
+  );
+  const states = topojson.feature(us, us.objects.states);
+  const idByName = new Map(window.US_STATES.map(s => [s.name.en, s.iso2]));
+
+  mapGroups.us.selectAll("path")
+    .data(states.features)
+    .enter().append("path")
+    .attr("d", d3.geoPath(d3.geoIdentity().fitSize([mapWidth, mapHeight], states)))
+    .each(function (d) {
+      const iso2 = idByName.get(d.properties.name);
+      if (!iso2) return; // Washington DC is drawn, but is not a state
+      this.dataset.iso2 = iso2;
+      this.classList.add("in-set");
+      pathByIso2[iso2] = this;
+    });
+}
+
+async function drawWorld() {
+  // Start is disabled until this settles, so never wait forever
+  const world = await d3.json(
+    "https://cdn.jsdelivr.net/npm/visionscarto-world-atlas@1.0.1/world/110m.json",
+    { signal: AbortSignal.timeout(15000) }
+  );
+  const countries110m = topojson.feature(world, world.objects.countries);
+
+  // Rotated so the map is cut at 169°W: Samoa and Tonga stay next to the rest of Oceania
+  const projection = d3.geoNaturalEarth1()
+    .rotate([-11, 0])
+    .fitSize([mapWidth, mapHeight], countries110m);
+  const path = d3.geoPath().projection(projection);
+  mapPathGen = path;
+  const mapGroup = mapGroups.world;
 
   // Build numeric → iso2 lookup
   const numericToIso2 = {};
@@ -314,39 +393,6 @@ async function initMap() {
       geometry: { type: "Point", coordinates: [lon, lat] },
     });
   }
-
-  // Zoom behaviour
-  const zoom = d3.zoom()
-    .scaleExtent([1, 10])
-    .translateExtent([[0, 0], [width, height]])
-    .on("zoom", event => {
-      mapGroup.attr("transform", event.transform);
-      hideMapTooltip();
-    });
-  mapZoom = zoom;
-
-  svg.call(zoom);
-
-  // Double-click resets to initial view instead of zooming in
-  svg.on("dblclick.zoom", () => {
-    svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity);
-  });
-
-  // Show country name on click for guessed/missed countries
-  svg.on("click", (event) => {
-    const target = event.target;
-    const iso2 = target.dataset.iso2;
-    if (!iso2) return;
-    if (!target.classList.contains("guessed") && !target.classList.contains("missed")) return;
-
-    const cell = tableBody.querySelector(`[data-iso2="${iso2}"]`);
-    if (!cell) return;
-
-    const localeName = cell.dataset.localeName;
-
-    const svgRect = event.currentTarget.getBoundingClientRect();
-    showMapTooltip(localeName, event.clientX - svgRect.left, event.clientY - svgRect.top);
-  });
 }
 
 // [[west, south], [east, north]] where the computed bounds are useless:
@@ -355,13 +401,12 @@ const FIXED_BOUNDS = { Europe: [[-25, 34], [45, 72]] };
 
 function focusMapOnContinent(mode) {
   if (!mapSvg) return; // map failed to load
-  if (mode === "world") {
+  const features = featuresByContinent[mode];
+  if (!features) { // World and US states: the whole map
     mapSvg.transition().duration(400).call(mapZoom.transform, d3.zoomIdentity);
     return;
   }
-
-  const features = featuresByContinent[mode];
-  if (!features || !features.length) return;
+  if (!features.length) return;
 
   const projection = mapPathGen.projection();
 
@@ -404,7 +449,7 @@ function updateMapModeDimming(mode) {
   document.querySelectorAll("#world-map path[data-iso2], #world-map circle.dot-marker").forEach(el => {
     const country = dataset.byIso2.get(el.dataset.iso2);
     const dim = mode !== "world" && country && country.continent !== mode;
-    el.classList.toggle("out-of-mode", dim);
+    el.classList.toggle("out-of-mode", Boolean(dim)); // undefined would flip the class
   });
 }
 

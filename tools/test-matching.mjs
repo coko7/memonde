@@ -5,12 +5,12 @@ import vm from "node:vm";
 
 // The game files are plain scripts sharing globals, so load them the same way
 globalThis.window = globalThis;
-for (const file of ["../data/countries.js", "../src/utils.js"]) {
+for (const file of ["../data/countries.js", "../data/us-states.js", "../src/utils.js"]) {
   vm.runInThisContext(fs.readFileSync(new URL(file, import.meta.url), "utf8"));
 }
 
-const enter = (text, lang = "en", field = "name", guessed = new Set()) =>
-  matchInput(text, buildIndexes(COUNTRIES, lang, field), guessed);
+const enter = (text, lang = "en", field = "name", guessed = new Set(), countries = COUNTRIES) =>
+  matchInput(text, buildIndexes(countries, lang, field), guessed);
 const credited = (...args) => {
   const result = enter(...args);
   return result.type === "correct" ? result.iso2s.join() : result.type;
@@ -19,8 +19,8 @@ const credited = (...args) => {
 // Types letter by letter, like handleInput() in src/game.js.
 // Returns the credited countries, then "+" and any letters left in the box
 // (leftover punctuation is harmless: the next answer ignores it)
-function type(text, lang = "en", inMode = () => true, field = "name") {
-  const indexes = buildIndexes(COUNTRIES, lang, field);
+function type(text, lang = "en", inMode = () => true, field = "name", countries = COUNTRIES) {
+  const indexes = buildIndexes(countries, lang, field);
   const guessed = new Set();
   let box = "", endings = [];
   for (const letter of text) {
@@ -39,9 +39,11 @@ function type(text, lang = "en", inMode = () => true, field = "name") {
 // Every displayed name is accepted on Enter
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const country of COUNTRIES) {
-      assert(enter(country[field][lang], lang, field).iso2s?.includes(country.iso2),
-        `${lang} ${field} of ${country.iso2} is not accepted`);
+    for (const countries of [COUNTRIES, US_STATES]) {
+      for (const country of countries) {
+        assert(enter(country[field][lang], lang, field, new Set(), countries).iso2s?.includes(country.iso2),
+          `${lang} ${field} of ${country.iso2} is not accepted`);
+      }
     }
   }
 }
@@ -79,12 +81,32 @@ assert.equal(type("BosniaFrance"), "BA,FR");
 assert.equal(type("Macédoine du NordNiger", "fr", iso2 => iso2 !== "NG"), "MK,NE");
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const country of COUNTRIES) {
-      const only = iso2 => iso2 === country.iso2;
-      assert.equal(type(country[field][lang], lang, only, field), country.iso2,
-        `typing the ${lang} ${field} of ${country.iso2} leaves text in the box`);
+    for (const countries of [COUNTRIES, US_STATES]) {
+      for (const country of countries) {
+        const only = iso2 => iso2 === country.iso2;
+        assert.equal(type(country[field][lang], lang, only, field, countries), country.iso2,
+          `typing the ${lang} ${field} of ${country.iso2} leaves text in the box`);
+      }
     }
   }
 }
+
+// US states: hand-written data, so check it too
+assert.equal(new Set(US_STATES.map(s => s.iso2)).size, 50);
+for (const lang of ["en", "fr"]) {
+  for (const field of ["name", "capital"]) {
+    for (const [name, ids] of buildIndexes(US_STATES, lang, field).exactIndex) {
+      assert.equal(ids.length, 1, `${lang} ${field} "${name}" is shared by ${ids}`);
+    }
+  }
+}
+const state = (text, lang, field) => type(text, lang, () => true, field, US_STATES);
+assert.equal(state("Georgia"), "US-GA");
+assert.equal(state("Washington State"), "US-WA");
+assert.equal(state("France"), "+france");
+assert.equal(state("Virginie", "fr"), "+virginie"); // may become Virginie-Occidentale
+assert.equal(state("Virginie-Occidentale", "fr"), "US-WV");
+assert.equal(state("St Paul", "en", "capital"), "US-MN");
+assert.equal(type("Texas"), "+texas");
 
 console.log("Answer matching OK");
