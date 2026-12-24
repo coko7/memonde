@@ -51,6 +51,8 @@ for (const lang of ["en", "fr"]) {
 // Exact names and aliases
 assert.equal(credited("cote d'ivoire"), "CI");
 assert.equal(credited("US"), "US");
+assert.equal(credited("Bosnia-Herzegovina"), "BA");
+assert.equal(credited("Trinité & Tobago", "fr"), "TT");
 assert.equal(credited("Germany", "fr"), "nomatch");
 assert.equal(credited("Jerusalem", "en", "capital"), "IL,PS");
 assert.equal(credited("Jerusalm", "en", "capital"), "IL,PS");

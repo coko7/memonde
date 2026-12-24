@@ -73,7 +73,12 @@ function buildIndexes(countries, lang, field = "name") {
     fuzzyList.push({ iso2: country.iso2, name: canonicalName });
 
     const aliases = (field === "name" ? country.aliases : country.capitalAliases)[lang] || [];
-    for (const alias of aliases) {
+    // Also without the "and"/"et", for "Bosnia-Herzegovina" or "Trinidad & Tobago"
+    const and = /[ -](and|et)[ -]/i;
+    const shortened = [country[field][lang], ...aliases]
+      .filter(name => and.test(name))
+      .map(name => name.replace(and, " "));
+    for (const alias of [...aliases, ...shortened]) {
       const canonicalAlias = normalize(alias);
       if (!exactIndex.has(canonicalAlias)) {
         exactIndex.set(canonicalAlias, [country.iso2]);
@@ -143,13 +148,11 @@ function matchTyped(raw, indexes, isOpen) {
 
 // A short alias scores before the full name is typed: "Bosnia" leaves "and Herzegovina"
 // to come. Returns those endings, so that they can be cleared instead of left as junk.
-// Also without the "and"/"et", for "Bosnia-Herzegovina" or "Trinidad & Tobago"
 function nameEndings(typed, indexes, iso2s) {
   const key = normalize(typed);
   return indexes.fuzzyList
     .filter(({ iso2, name }) => iso2s.includes(iso2) && name !== key && name.startsWith(key))
-    .map(({ name }) => name.slice(key.length))
-    .flatMap(ending => [ending, ending.replace(/^(and|et)/, "")]);
+    .map(({ name }) => name.slice(key.length));
 }
 
 // False while a longer ending is still possible ("Rep" may become "Republic")
