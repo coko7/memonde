@@ -97,15 +97,24 @@ for (const lang of ["en", "fr"]) {
   }
 }
 
-// US states: hand-written data, so check it too
-assert.equal(new Set(US_STATES.map(s => s.iso2)).size, 50);
+// No name, capital or alias belongs to two countries, except Jerusalem.
+// Reads fuzzyList: exactIndex silently skips an alias that is already taken
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const [name, ids] of buildIndexes(US_STATES, lang, field).exactIndex) {
-      assert.equal(ids.length, 1, `${lang} ${field} "${name}" is shared by ${ids}`);
+    for (const countries of [COUNTRIES, US_STATES]) {
+      const owners = new Map(); // name → iso2
+      for (const { iso2, name } of buildIndexes(countries, lang, field).fuzzyList) {
+        const owner = owners.get(name) ?? iso2;
+        assert(owner === iso2 || (field === "capital" && name === "jerusalem"),
+          `${lang} ${field} "${name}" is shared by ${owner} and ${iso2}`);
+        owners.set(name, owner);
+      }
     }
   }
 }
+
+// US states
+assert.equal(new Set(US_STATES.map(s => s.iso2)).size, 50);
 const state = (text, lang, field) => type(text, lang, () => true, field, US_STATES);
 assert.equal(state("Georgia"), "US-GA");
 assert.equal(state("Washington State"), "US-WA");
