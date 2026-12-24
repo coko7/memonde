@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<meta charset="UTF-8" />
+<title>Round test</title>
+<!-- Plays real rounds in the page. Run with: python3 -m http.server (from project root),
+     then open http://localhost:8000/tools/test-round.html -->
+<pre id="result">Running…</pre>
+<iframe id="game" style="width: 1000px; height: 900px"></iframe>
+<script>
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const PREFS = ["bests", "language", "mode", "gameType"];
+const KEY = "South America/countries";
+
+function equal(actual, expected, what) {
+  if (actual !== expected) throw new Error(`${what}: expected "${expected}", got "${actual}"`);
+}
+
+async function run() {
+  localStorage.setItem("language", "en");
+  localStorage.setItem("mode", "South America"); // only 12 countries
+  localStorage.setItem("gameType", "countries");
+  localStorage.removeItem("bests");
+
+  const frame = document.getElementById("game");
+  frame.src = "../index.html";
+  await new Promise(resolve => { frame.onload = resolve; });
+  const page = frame.contentWindow;
+  const el = id => page.document.getElementById(id);
+  const best = () => JSON.parse(localStorage.getItem("bests"))?.[KEY];
+  while (el("btn-action").disabled) await wait(50); // the map is loading
+
+  // Types letter by letter, then gives up after `ms` unless every country was found
+  async function play(names, ms) {
+    el("btn-action").click();
+    for (const letter of names.join("")) {
+      el("country-input").value += letter;
+      el("country-input").dispatchEvent(new page.Event("input"));
+    }
+    equal(el("score-value").textContent, String(names.length), "score");
+    if (names.length < 12) {
+      await wait(ms);
+      el("btn-action").click();
+      el("confirm-ok").click();
+    }
+    equal(el("btn-action").textContent, "Play Again", "button after the round");
+    equal(page.document.querySelectorAll(".guessed-cell").length, names.length, "found cells");
+    equal(page.document.querySelectorAll(".missed-cell").length, 12 - names.length, "missed cells");
+    el("btn-action").click();
+  }
+
+  // The saved best changes only for a higher score, or the same score faster
+  await play(["Brazil", "Peru"], 1500);
+  const first = best();
+  equal(first?.score, 2, "first best");
+  await play(["Chile"], 600);
+  equal(best().score, 2, "best after a lower score");
+  await play(["Brazil", "Peru"], 2500);
+  equal(best().ms, first.ms, "best time after a slower round");
+  await play(["Brazil", "Peru"], 600);
+  equal(best().ms < first.ms, true, "best time is replaced by a faster round");
+
+  // Finding every country ends the round without Give Up
+  await play(page.COUNTRIES.filter(c => c.continent === "South America").map(c => c.name.en));
+  equal(best().score, 12, "best after a complete round");
+}
+
+(async () => {
+  const saved = PREFS.map(key => [key, localStorage.getItem(key)]);
+  let result = "Round OK";
+  try { await run(); } catch (err) { result = `FAILED: ${err.message}`; }
+  // Give a developer their own settings and records back
+  for (const [key, value] of saved) {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  }
+  document.getElementById("result").textContent = result;
+})();
+</script>

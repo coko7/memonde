@@ -14,6 +14,7 @@ No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tag
 - **Regenerate island shapes**: `node tools/build-islands.mjs` — downloads the 10m Natural Earth map and writes `data/islands.js`, which is committed. Only needed when the tables in that script change.
 - **Run locally**: `python3 -m http.server` from repo root, then open `http://localhost:8000`.
 - **Test answer matching**: `node tools/test-matching.mjs` (needs the generated data). CI runs it on every pull request and before each deploy, then checks in headless Chrome that the page starts.
+- **Test a full round**: run locally, then open `http://localhost:8000/tools/test-round.html` — plays rounds in the real page and checks score, table and saved bests. CI runs it in headless Chrome.
 - **Test the offline file list**: `node tools/test-offline.mjs` — fails if `FILES` in `sw.js` differs from what the page loads. CI runs it too.
 
 ## Architecture

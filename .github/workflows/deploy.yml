@@ -48,6 +48,14 @@ jobs:
           echo "Table cells: $cells"
           test "$cells" -eq 197
 
+      - name: Test a full round
+        run: |
+          python3 -m http.server 8001 &
+          sleep 1
+          google-chrome --headless=new --no-sandbox --virtual-time-budget=30000 --dump-dom http://localhost:8001/tools/test-round.html > "$RUNNER_TEMP/round.html"
+          grep '<pre id="result">' "$RUNNER_TEMP/round.html"
+          grep -q '<pre id="result">Round OK' "$RUNNER_TEMP/round.html"
+
       - name: Upload artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
