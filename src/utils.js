@@ -99,6 +99,9 @@ function matchResult(iso2s, guessed) {
     : { iso2: iso2s[0], iso2s, type: "duplicate" };
 }
 
+// Other places, one or two letters from a country (Guyana, Saint-Marin): not typos
+const NOT_TYPOS = ["guyane", "saintmartin"];
+
 function matchInput(raw, indexes, guessed) {
   if (!raw.trim()) return null;
 
@@ -109,6 +112,8 @@ function matchInput(raw, indexes, guessed) {
   if (exactIndex.has(normalizedInput)) {
     return matchResult(exactIndex.get(normalizedInput), guessed);
   }
+
+  if (NOT_TYPOS.includes(normalizedInput)) return { iso2: null, type: "nomatch" };
 
   // 2. Test via Fuzzy match: the nearest name wins.
   // No typo allowed on very short input, or "d" would match the alias "DR".
