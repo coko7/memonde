@@ -9,6 +9,7 @@ Type a country name, hit Enter, and watch it light up on the map. The clock coun
 
 - **197 countries** — all 193 UN members plus Vatican City, Palestine, Taiwan, and Kosovo
 - **Game modes** — play the whole world, or pick a single continent (Africa, Asia, Europe, North America, South America, Oceania); the target scales down to match
+- **US states** — a separate mode with the 50 states, or their capitals, on their own map
 - **Fuzzy matching** — minor typos are forgiven; confusable pairs (Iran/Iraq, Niger/Nigeria, etc.) require the correct name
 - **Alternate names** — common aliases accepted (USA, Burma, Ivory Coast, DRC…)
 - **EN / FR** — switch between English and French; only the selected language's names count
@@ -37,6 +38,7 @@ Then open `http://localhost:8000`.
 
 Country data comes from [`dr5hn/countries-states-cities-database`](https://github.com/dr5hn/countries-states-cities-database). The raw JSON is processed by `tools/build-data.mjs` into `data/countries.js`, which the game loads at runtime.
 The shapes of the small island states come from [Natural Earth](https://www.naturalearthdata.com/), enlarged by `tools/build-islands.mjs` so they can be seen.
+The US states are listed by hand in `data/us-states.js`, and their map comes from [`us-atlas`](https://github.com/topojson/us-atlas).
 
 Run it again after changing a name, alias or capital, then check the answer matching:
 

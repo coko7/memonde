@@ -23,6 +23,7 @@ No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tag
 ```
 data/countries.js       → window.COUNTRIES (generated, do not hand-edit)
 data/islands.js         → window.ISLANDS (generated, do not hand-edit)
+data/us-states.js       → window.US_STATES (hand-maintained)
 d3 + topojson (CDN)     → world map rendering
 src/utils.js            → normalize(), levenshtein(), buildIndexes(), matchInput(), matchTyped(), loadPref()/savePref()
 src/ui.js               → STRINGS, DOM refs, map rendering, table rendering, feedback, theme
@@ -67,9 +68,11 @@ Indexes are rebuilt whenever the language toggles (EN/FR are fully separate acce
 
 ### Game state machine (`src/game.js`)
 
-`idle → running → ended → idle`. Language toggle is locked during `running` (a round is played in one language). Mode and game type are locked until the game is back to `idle`, because the result and share text read them. Timer counts up, driven by `Date.now() - startTime` (not an incrementing counter) so tab throttling doesn't cause drift. No time limit — a round ends only on completion or Give Up; `elapsedMs` is frozen at end and used in share text. `dataset` holds the countries being played and their continents: game, table and matching read it, never `window.COUNTRIES`; only `initMap()` does, because it draws the world map. `state.guessed` is a `Set<iso2>` — the single source of truth for score, map highlighting, and table fill-in.
+`idle → running → ended → idle`. Language toggle is locked during `running` (a round is played in one language). Mode and game type are locked until the game is back to `idle`, because the result and share text read them. Timer counts up, driven by `Date.now() - startTime` (not an incrementing counter) so tab throttling doesn't cause drift. No time limit — a round ends only on completion or Give Up; `elapsedMs` is frozen at end and used in share text. `dataset` holds the countries being played and their continents: game, table and matching read it, never `window.COUNTRIES` or `window.US_STATES`; only the map drawing does. `applyMode()` swaps it: the `us-states` mode plays the 50 states as one single "continent", and World never includes them. `state.guessed` is a `Set<iso2>` — the single source of truth for score, map highlighting, and table fill-in.
 
 ### Map (`src/ui.js`)
+
+`showMap()` shows one of two maps, each downloaded and drawn on first use: the world (`drawWorld()`) or the US states (`drawStates()`). The states come from `us-atlas`, already projected with Alaska and Hawaii inset, and are joined to `window.US_STATES` by English name. DC is drawn but not playable.
 
 World map is D3 + TopoJSON (`visionscarto-world-atlas` 110m, loaded from CDN) joined to `window.COUNTRIES` by numeric ISO code. The projection is rotated by 11° so the map is cut at 169°W, which keeps Samoa and Tonga next to the rest of Oceania. Three special-case mechanisms layered on top:
 

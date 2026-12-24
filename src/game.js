@@ -2,8 +2,8 @@
 let state = {
   status: "idle",   // idle | running | ended
   language: "en",
-  mode: "world",          // "world" | one of CONTINENTS
-  gameType: "countries",  // "countries" | "capitals"
+  mode: "world",          // "world" | one of CONTINENTS | US_MODE
+  gameType: "countries",  // "countries" (states in US_MODE) | "capitals"
   guessed: new Set(),
   startTime: null,
   score: 0,
@@ -26,8 +26,10 @@ function makeDataset(countries, continents) {
   return { countries, continents, byContinent, byIso2: new Map(countries.map(c => [c.iso2, c])) };
 }
 
-// What the game is played on: read this, not window.COUNTRIES, except to draw the world map
-let dataset = makeDataset(window.COUNTRIES, CONTINENTS);
+// What the game is played on: read `dataset`, not window.COUNTRIES or window.US_STATES, except to draw the maps
+const WORLD_DATASET = makeDataset(window.COUNTRIES, CONTINENTS);
+const US_DATASET = makeDataset(window.US_STATES, [US_MODE]);
+let dataset = WORLD_DATASET; // follows state.mode, see applyMode()
 
 const CONTINENT_EMOJIS = {
   "Africa": "🌍",
@@ -36,6 +38,7 @@ const CONTINENT_EMOJIS = {
   "Oceania": "🌏",
   "North America": "🌎",
   "South America": "🌎",
+  [US_MODE]: "🇺🇸",
 };
 
 function getTargetCountries() {
@@ -97,20 +100,48 @@ function updateBestDisplay() {
     : "";
 }
 
-function updatePlaceholder() {
+// "Countries", or "States" in the US mode
+function countriesLabel() {
   const str = STRINGS[state.language];
-  const text = state.gameType === "capitals" ? str.inputPlaceholderCapital : str.inputPlaceholder;
+  return state.mode === US_MODE ? str.typeStates : str.typeCountries;
+}
+
+function updateTypeTexts() {
+  const str = STRINGS[state.language];
+  btnTypeCountry.textContent = countriesLabel();
+  btnTypeCapital.textContent = str.typeCapitals;
+  const text = state.gameType === "capitals" ? str.inputPlaceholderCapital
+    : state.mode === US_MODE ? str.inputPlaceholderState : str.inputPlaceholder;
   inputEl.placeholder = text;
   inputEl.setAttribute("aria-label", text);
 }
 
 function setMode(mode) {
   if (state.status !== "idle") return;
-  state.mode = mode;
   savePref("mode", mode);
+  applyMode(mode);
+}
+
+// Resolves once the map of the mode is on screen, or failed to load
+async function applyMode(mode) {
+  state.mode = mode;
+  const newDataset = mode === US_MODE ? US_DATASET : WORLD_DATASET;
+  if (newDataset !== dataset) focusMapOnContinent("world"); // a zoom made on one map means nothing on the other
+  dataset = newDataset;
+  updateTypeTexts();
   updateIdlePreview();
-  updateMapModeDimming(mode);
   buildTable(state.language, state.guessed, state.mode, state.gameType);
+
+  // Start needs the map, but a failed download must not block the game
+  btnAction.disabled = true;
+  try {
+    await showMap(mode === US_MODE ? "us" : "world");
+  } catch (err) {
+    console.error("Playing without the map:", err);
+  }
+  if (state.mode !== mode) return; // changed again meanwhile: that call takes over
+  updateMapModeDimming(mode);
+  btnAction.disabled = false;
 }
 
 /* ── Timer ── */
@@ -294,9 +325,7 @@ function setLanguage(lang) {
   btnFr.classList.toggle("active", lang === "fr");
 
   scoreLabelEl.textContent = STRINGS[lang].score;
-  updatePlaceholder();
-  btnTypeCountry.textContent = STRINGS[lang].typeCountries;
-  btnTypeCapital.textContent = STRINGS[lang].typeCapitals;
+  updateTypeTexts();
   btnShare.textContent = STRINGS[lang].share;
   btnCopySummary.textContent = STRINGS[lang].copySummary;
   updateBestDisplay();
@@ -321,7 +350,7 @@ function setGameType(type) {
   btnTypeCountry.classList.toggle("active", type === "countries");
   btnTypeCapital.classList.toggle("active", type === "capitals");
 
-  updatePlaceholder();
+  updateTypeTexts();
   updateBestDisplay();
 }
 
@@ -332,7 +361,7 @@ function resultHeader() {
   const modeLabel = state.mode === "world" ? str.world : str.continents[state.mode];
   const typeLine = state.gameType === "capitals"
     ? `🏛️ ${str.gameTypeLabel} ${str.typeCapitals}`
-    : `🚩 ${str.gameTypeLabel} ${str.typeCountries}`;
+    : `🚩 ${str.gameTypeLabel} ${countriesLabel()}`;
 
   return [
     "🌍 MéMonde",
@@ -449,8 +478,8 @@ btnCopySummary.addEventListener("click", copySummary);
 
   // Mode: saved preference → default 'world'
   const savedMode = loadPref("mode");
-  state.mode = CONTINENTS.includes(savedMode) ? savedMode : "world";
-  buildModeOptions(lang, state.mode);
+  const mode = [...CONTINENTS, US_MODE].includes(savedMode) ? savedMode : "world";
+  buildModeOptions(lang, mode);
 
   // Game type: saved preference → default 'countries'
   const savedGameType = loadPref("gameType");
@@ -460,25 +489,11 @@ btnCopySummary.addEventListener("click", copySummary);
 
   applyTheme();
 
-  updatePlaceholder();
-  btnTypeCountry.textContent = STRINGS[lang].typeCountries;
-  btnTypeCapital.textContent = STRINGS[lang].typeCapitals;
   scoreLabelEl.textContent = STRINGS[lang].score;
   btnAction.textContent = STRINGS[lang].start;
   btnShare.textContent = STRINGS[lang].share;
   btnCopySummary.textContent = STRINGS[lang].copySummary;
-  updateIdlePreview();
-  buildTable(state.language, state.guessed, state.mode, state.gameType);
-
-  // Last: Start needs the map, but a failed download must not block the game
-  btnAction.disabled = true;
-  try {
-    await initMap();
-    updateMapModeDimming(state.mode);
-  } catch (err) {
-    console.error("Playing without the map:", err);
-  }
-  btnAction.disabled = false;
+  await applyMode(mode);
 
   // After the map, so saving the files for offline play does not slow the first load
   navigator.serviceWorker?.register("sw.js").catch(err => console.warn("No offline play:", err));
