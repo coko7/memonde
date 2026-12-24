@@ -34,7 +34,7 @@ jobs:
       - name: Collect the site files
         run: |
           mkdir -p _site/data
-          cp -r index.html styles.css sw.js src _site/
+          cp -r index.html preview.png styles.css sw.js src _site/
           cp data/countries.js data/islands.js data/us-states.js _site/data/
 
       # Catches what the matching test cannot: a broken script load order, a missing file, an error at startup.
