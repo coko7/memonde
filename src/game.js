@@ -12,10 +12,6 @@ let state = {
   newBest: false,   // set when the game ends
 };
 let indexes = null;
-let pendingEndings = []; // see nameEndings()
-const PAUSE_MS = 800;    // "Niger" scores after this long without typing, although it may become "Nigeria"
-let pauseTimeout = null;
-let pausedName = "";     // the last name scored by a pause: "ia" typed next still makes "Nigeria"
 let timerInterval = null;
 
 /* ── Dataset ── */
@@ -160,8 +156,6 @@ function startGame() {
   state.score = 0;
   state.total = getTargetCountries().length;
   state.startTime = Date.now();
-  pendingEndings = [];
-  pausedName = "";
 
   indexes = buildIndexes(dataset.countries, state.language, state.gameType === "capitals" ? "capital" : "name");
 
@@ -259,8 +253,6 @@ function acceptGuess(iso2) {
 
   scoreEl.textContent = state.score;
   inputEl.value = "";
-  pendingEndings = [];
-  pausedName = "";
 
   const country = dataset.byIso2.get(iso2);
   showFeedback("✓", "correct", (state.gameType === "capitals" ? country.capital : country.name)[state.language]);
@@ -298,39 +290,12 @@ function handleSubmit() {
 }
 
 function handleInput() {
-  clearTimeout(pauseTimeout);
   if (state.status !== "running") return;
 
   const raw = inputEl.value;
-  if (isNameEnding(raw, pendingEndings)) {
-    inputEl.value = "";
-    pendingEndings = [];
-    return;
-  }
-
   const isOpen = iso2 => !state.guessed.has(iso2) && isInMode(iso2);
-  let typed = raw;
-  let iso2s = matchTyped(typed, indexes, isOpen);
-  // Not for one letter: after "Loire", the "t" of "Tarn" would score "Loiret"
-  if (!iso2s.length && pausedName && raw.length > 1) {
-    typed = pausedName + raw;
-    iso2s = matchTyped(typed, indexes, isOpen);
-  }
-  if (iso2s.length) {
-    for (const iso2 of iso2s) acceptGuess(iso2);
-    pendingEndings = nameEndings(typed, indexes, iso2s);
-    return;
-  }
-
-  if (/[\s-]$/.test(raw)) return; // "Guinea-": more is coming
-  pauseTimeout = setTimeout(() => {
-    if (state.status !== "running" || inputEl.value !== raw) return; // Enter or Give Up came first
-    const held = matchTyped(raw, indexes, isOpen, true);
-    if (!held.length) return;
-    for (const iso2 of held) acceptGuess(iso2);
-    pendingEndings = nameEndings(raw, indexes, held);
-    pausedName = raw;
-  }, PAUSE_MS);
+  const iso2s = matchTyped(raw, indexes, isOpen);
+  for (const iso2 of iso2s) acceptGuess(iso2);
 }
 
 // The colour alone would not tell screen readers which button is selected

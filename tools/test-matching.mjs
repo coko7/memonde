@@ -22,13 +22,11 @@ const credited = (...args) => {
 function type(text, lang = "en", inMode = () => true, field = "name", countries = COUNTRIES) {
   const indexes = buildIndexes(countries, lang, field);
   const guessed = new Set();
-  let box = "", endings = [];
+  let box = "";
   for (const letter of text) {
     box += letter;
-    if (isNameEnding(box, endings)) { box = ""; endings = []; continue; }
     const iso2s = matchTyped(box, indexes, iso2 => !guessed.has(iso2) && inMode(iso2));
     if (!iso2s.length) continue;
-    endings = nameEndings(box, indexes, iso2s);
     box = "";
     iso2s.forEach(iso2 => guessed.add(iso2));
   }
@@ -73,36 +71,21 @@ assert.equal(credited("Saint-Marrin", "fr"), "SM");
 assert.equal(credited("Dominican"), "DO");
 for (const junk of ["d", "k", "cat", "??"]) assert.equal(credited(junk), "nomatch", junk);
 
-// As you type: no credit for a country whose name only starts the one being typed
+// As you type: a complete name scores at once, even if it starts a longer one,
+// and what is typed after it stays in the box
 assert.equal(type("France"), "FR");
-assert.equal(type("Niger"), "+niger");
-assert.equal(type("Nigeria"), "NG");
-assert.equal(type("Dominican Republic"), "DO");
-assert.equal(type("Guinea-Bissau"), "GW");
-assert.equal(type("Soudan du Sud", "fr"), "SS");
-assert.equal(type("Dominica", "en", iso2 => iso2 !== "DO"), "DM");
-
-// After a pause in the typing, the held name counts, but still only exact names
-const paused = (text, lang = "en") => matchTyped(text, buildIndexes(COUNTRIES, lang), () => true, true).join();
-assert.equal(paused("Niger"), "NE");
-assert.equal(paused("Soudan", "fr"), "SD");
-assert.equal(paused("Nige"), "");
-
-// A short alias scores early, and the rest of the name is not left in the box
-assert.equal(type("Bosnia and Herzegovina"), "BA");
-assert.equal(type("BosniaFrance"), "BA,FR");
-assert.equal(type("Bosnia-HerzegovinaFrance"), "BA,FR");
-assert.equal(type("Trinidad & TobagoFrance"), "TT,FR");
-assert.equal(type("St Vincent & the GrenadinesFrance"), "VC,FR");
-assert.equal(type("Trinité & TobagoFrance", "fr"), "TT,FR");
-assert.equal(type("Macédoine du NordNiger", "fr", iso2 => iso2 !== "NG"), "MK,NE");
+assert.equal(type("NigerFrance"), "NE,FR");
+assert.equal(type("Nigeria"), "NE+ia");
+assert.equal(type("Nigeria", "en", iso2 => iso2 !== "NE"), "NG"); // Niger is already found
+assert.equal(type("Bosnia and Herzegovina"), "BA+andherzegovina");
+assert.equal(type("Soudan du Sud", "fr"), "SD+dusud");
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
     for (const countries of [COUNTRIES, US_STATES]) {
       for (const country of countries) {
         const only = iso2 => iso2 === country.iso2;
-        assert.equal(type(country[field][lang], lang, only, field, countries), country.iso2,
-          `typing the ${lang} ${field} of ${country.iso2} leaves text in the box`);
+        assert.equal(type(country[field][lang], lang, only, field, countries).split("+")[0], country.iso2,
+          `typing the ${lang} ${field} of ${country.iso2} does not score`);
       }
     }
   }
@@ -128,10 +111,10 @@ for (const lang of ["en", "fr"]) {
 assert.equal(new Set(US_STATES.map(s => s.iso2)).size, 50);
 const state = (text, lang, field) => type(text, lang, () => true, field, US_STATES);
 assert.equal(state("Georgia"), "US-GA");
-assert.equal(state("Washington State"), "US-WA");
+assert.equal(state("Washington State"), "US-WA+state");
 assert.equal(state("France"), "+france");
-assert.equal(state("Virginie", "fr"), "+virginie"); // may become Virginie-Occidentale
-assert.equal(state("Virginie-Occidentale", "fr"), "US-WV");
+assert.equal(state("Virginie", "fr"), "US-VA");
+assert.equal(state("Virginie-Occidentale", "fr"), "US-VA+occidentale");
 assert.equal(state("St Paul", "en", "capital"), "US-MN");
 assert.equal(type("Texas"), "+texas");
 
