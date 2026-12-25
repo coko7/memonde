@@ -352,8 +352,8 @@ async function drawStates(mapGroup) {
 }
 
 // Already projected by tools/build-france.mjs. The overseas shapes are moved next to the mainland
-async function drawFrance(mapGroup, objectName, idPrefix) {
-  const map = await d3.json("data/france-map.json", { signal: AbortSignal.timeout(15000) });
+function drawFrance(mapGroup, objectName, idPrefix) {
+  const map = window.FRANCE_MAP;
   const shapes = topojson.feature(map, map.objects[objectName]);
   const path = d3.geoPath(d3.geoIdentity().fitSize([mapWidth, mapHeight], shapes));
 
@@ -370,11 +370,11 @@ async function drawFrance(mapGroup, objectName, idPrefix) {
 }
 
 async function drawRegions(mapGroup) {
-  await drawFrance(mapGroup, "regions", "FR-R");
+  drawFrance(mapGroup, "regions", "FR-R");
 }
 
 async function drawDepartments(mapGroup) {
-  const { map, path } = await drawFrance(mapGroup, "departments", "FR-D");
+  const { map, path } = drawFrance(mapGroup, "departments", "FR-D");
 
   // Paris and its neighbours are tiny: an enlarged copy becomes their main shape
   const paris = topojson.feature(map, map.objects.paris);

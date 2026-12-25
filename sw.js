@@ -10,7 +10,7 @@ const FILES = [
   "data/islands.js",
   "data/us-states.js",
   "data/france.js",
-  "data/france-map.json",
+  "data/france-map.js",
   "https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js",
   "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js",
   "https://cdn.jsdelivr.net/npm/visionscarto-world-atlas@1.0.1/world/110m.json",

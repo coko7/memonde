@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 // The game files are plain scripts sharing globals, so load them the same way
 globalThis.window = globalThis;
-for (const file of ["../data/countries.js", "../data/us-states.js", "../data/france.js", "../src/utils.js"]) {
+for (const file of ["../data/countries.js", "../data/us-states.js", "../data/france.js", "../data/france-map.js", "../src/utils.js"]) {
   vm.runInThisContext(fs.readFileSync(new URL(file, import.meta.url), "utf8"));
 }
 
@@ -119,7 +119,7 @@ assert.equal(state("St Paul", "en", "capital"), "US-MN");
 assert.equal(type("Texas"), "+texas");
 
 // French departments and regions
-const { objects } = JSON.parse(fs.readFileSync(new URL("../data/france-map.json", import.meta.url), "utf8"));
+const { objects } = FRANCE_MAP;
 for (const [records, count, shapes, idPrefix] of [
   [FR_DEPARTMENTS, 101, objects.departments, "FR-D"],
   [FR_REGIONS, 18, objects.regions, "FR-R"],

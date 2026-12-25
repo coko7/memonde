@@ -1,4 +1,4 @@
-// Hand-maintained. The code also joins a record to its shape in data/france-map.json.
+// Hand-maintained. The code also joins a record to its shape in data/france-map.js.
 // The codes are the official INSEE ones. The capitals are the prefectures, with the same name in English.
 // "Saint" is also accepted as "St", see below.
 
