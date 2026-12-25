@@ -37,8 +37,7 @@ jobs:
           cp -r index.html preview.png styles.css sw.js src _site/
           cp data/countries.js data/islands.js data/us-states.js data/france.js data/france-map.js _site/data/
 
-      # Catches what the matching test cannot: a broken script load order, a missing file, an error at startup.
-      # Runs on _site, so a file left out of it fails here instead of on the live site
+      # Catches what the matching test cannot: a broken script load order, an error at startup
       - name: Check that the page starts
         run: |
           python3 -m http.server 8000 --directory _site &
@@ -48,9 +47,13 @@ jobs:
           echo "Table cells: $cells"
           test "$cells" -eq 197
 
+      # Runs on a copy of _site, so a script or map left out of it fails here instead of on the live site
       - name: Test a full round
         run: |
-          python3 -m http.server 8001 &
+          cp -r _site "$RUNNER_TEMP/round"
+          mkdir "$RUNNER_TEMP/round/tools"
+          cp tools/test-round.html "$RUNNER_TEMP/round/tools/"
+          python3 -m http.server 8001 --directory "$RUNNER_TEMP/round" &
           sleep 1
           google-chrome --headless=new --no-sandbox --virtual-time-budget=30000 --dump-dom http://localhost:8001/tools/test-round.html > "$RUNNER_TEMP/round.html"
           grep '<pre id="result">' "$RUNNER_TEMP/round.html"

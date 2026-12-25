@@ -14,10 +14,11 @@ const loaded = [
 ].map(file => new URL(file, base).href);
 
 const cache = new Map();
+let fetched; // the last request: [url, cache option]
 let fetchResult; // what the network answers: a function, so that it can fail
 const [saved, networkFirst] = vm.runInNewContext(`${read("sw.js")}; [FILES, networkFirst]`, {
-  URL, Response, self: { location: base, addEventListener() {} },
-  fetch: async () => fetchResult(),
+  URL, Response, setTimeout: resolve => setTimeout(resolve, 20), self: { location: new URL(base), addEventListener() {} },
+  fetch: async (request, options) => { fetched = [request, options?.cache]; return fetchResult(); },
   caches: { open: async () => ({ match: async url => cache.get(url), put: async (url, res) => cache.set(url, res) }) },
 });
 
@@ -26,7 +27,7 @@ assert.deepEqual([...saved].sort(), loaded.sort(), "FILES in sw.js must list exa
 // The network answer wins, and the saved copy replaces a server error or a failed request
 const load = async (url, answer) => {
   fetchResult = answer;
-  return networkFirst({ waitUntil() {} }, url);
+  return networkFirst({ request: url, waitUntil() {} }, url);
 };
 const down = () => new Response("down", { status: 503 });
 const offline = () => { throw new TypeError("offline"); };
@@ -39,5 +40,18 @@ assert.equal(await (await load("a", offline)).text(), "saved", "offline with a s
 assert.equal((await load("b", down)).status, 503, "503 without a saved copy");
 assert.equal((await load("b", offline)).type, "error", "offline without a saved copy");
 assert(!cache.has("b"), "an error is never saved");
+
+// A stalled network does not block a saved file, and a late answer is still used and saved
+const late = () => new Promise(resolve => setTimeout(resolve, 60, new Response("late")));
+cache.set("a", new Response("saved"));
+assert.equal(await (await load("a", () => new Promise(() => {}))).text(), "saved", "stalled with a saved copy");
+assert.equal(await (await load("c", late)).text(), "late", "slow without a saved copy");
+assert.equal(await cache.get("c").text(), "late", "a slow answer is saved");
+
+// Our own files skip the browser cache, the CDN ones do not
+await load(`${base}src/ui.js`, () => new Response("new"));
+assert.deepEqual(fetched, [`${base}src/ui.js`, "no-cache"]);
+await load("https://cdn.test/d3.js", () => new Response("new"));
+assert.deepEqual(fetched, ["https://cdn.test/d3.js", undefined]);
 
 console.log("Offline play OK");

@@ -312,21 +312,26 @@ function setPressed(btn, pressed) {
 }
 
 /* ── Language toggle ── */
-function setLanguage(lang) {
-  if (state.status === "running") return;
-
+// The texts that depend on nothing but the language
+function applyLanguage(lang) {
   state.language = lang;
-  savePref("language", lang);
   document.documentElement.lang = lang;
   setPressed(btnEn, lang === "en");
   setPressed(btnFr, lang === "fr");
 
   scoreLabelEl.textContent = STRINGS[lang].score;
-  updateTypeTexts();
   btnShare.textContent = STRINGS[lang].share;
   btnCopySummary.textContent = STRINGS[lang].copySummary;
-  updateBestDisplay();
   applyTheme();
+}
+
+function setLanguage(lang) {
+  if (state.status === "running") return;
+
+  applyLanguage(lang);
+  savePref("language", lang);
+  updateTypeTexts();
+  updateBestDisplay();
   buildModeOptions(lang, state.mode);
 
   buildTable(state.language, state.guessed, state.mode, state.gameType);
@@ -457,6 +462,10 @@ btnConfirmOk.addEventListener("click", () => {
   endGame();
   hideConfirm(btnAction);
 });
+// A held Enter presses again and again: from the confirmation it would go on to Play Again and erase the result
+document.addEventListener("keydown", e => {
+  if (e.repeat && e.key === "Enter" && e.target.closest("button")) e.preventDefault();
+});
 btnShare.addEventListener("click", shareScore);
 window.addEventListener("beforeunload", e => {
   if (state.status === "running") e.preventDefault(); // asks before a reload or back loses the round
@@ -483,10 +492,7 @@ tableBody.addEventListener("mousedown", e => {
   // Language: saved preference → browser locale → default 'en'
   const savedLang = loadPref("language");
   const lang = STRINGS[savedLang] ? savedLang : (navigator.language.startsWith("fr") ? "fr" : "en");
-  state.language = lang;
-  document.documentElement.lang = lang;
-  setPressed(btnEn, lang === "en");
-  setPressed(btnFr, lang === "fr");
+  applyLanguage(lang);
 
   // Mode: saved preference → default 'world'
   const savedMode = loadPref("mode");
@@ -499,12 +505,7 @@ tableBody.addEventListener("mousedown", e => {
   setPressed(btnTypeCountry, state.gameType === "countries");
   setPressed(btnTypeCapital, state.gameType === "capitals");
 
-  applyTheme();
-
-  scoreLabelEl.textContent = STRINGS[lang].score;
   btnAction.textContent = STRINGS[lang].start;
-  btnShare.textContent = STRINGS[lang].share;
-  btnCopySummary.textContent = STRINGS[lang].copySummary;
   await applyMode(mode);
 
   // After the map, so saving the files for offline play does not slow the first load

@@ -66,6 +66,18 @@ assert.equal(credited("Bermuda"), "nomatch");
 assert.equal(credited("Guyane", "fr"), "nomatch"); // French Guiana
 assert.equal(credited("Saint-Martin", "fr"), "nomatch");
 assert.equal(credited("Saint-Martin", "fr", "capital"), "nomatch");
+for (const place of vm.runInThisContext("NOT_TYPOS")) {
+  for (const lang of ["en", "fr"]) {
+    for (const field of ["name", "capital"]) {
+      for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS]) {
+        if (buildIndexes(countries, lang, field).exactIndex.has(place)) continue; // Maine is a state
+        assert.equal(credited(place, lang, field, new Set(), countries), "nomatch", place);
+      }
+    }
+  }
+}
+assert.equal(credited("Maine", "en", "name", new Set(), US_STATES), "US-ME");
+assert.equal(type("-Bissau"), "GW"); // what is left of "Guinea-Bissau" once Guinea has scored
 assert.equal(credited("Guyanna", "fr"), "GY");
 assert.equal(credited("Saint-Marrin", "fr"), "SM");
 assert.equal(credited("Dominican"), "DO");
