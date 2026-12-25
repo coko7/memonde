@@ -12,7 +12,6 @@ let state = {
   newBest: false,   // set when the game ends
 };
 let indexes = null;
-let pendingEndings = []; // see nameEndings()
 let timerInterval = null;
 
 /* ── Dataset ── */
@@ -157,7 +156,6 @@ function startGame() {
   state.score = 0;
   state.total = getTargetCountries().length;
   state.startTime = Date.now();
-  pendingEndings = [];
 
   indexes = buildIndexes(dataset.countries, state.language, state.gameType === "capitals" ? "capital" : "name");
 
@@ -255,7 +253,6 @@ function acceptGuess(iso2) {
 
   scoreEl.textContent = state.score;
   inputEl.value = "";
-  pendingEndings = [];
 
   const country = dataset.byIso2.get(iso2);
   showFeedback("✓", "correct", (state.gameType === "capitals" ? country.capital : country.name)[state.language]);
@@ -296,18 +293,9 @@ function handleInput() {
   if (state.status !== "running") return;
 
   const raw = inputEl.value;
-  if (isNameEnding(raw, pendingEndings)) {
-    inputEl.value = "";
-    pendingEndings = [];
-    return;
-  }
-
   const isOpen = iso2 => !state.guessed.has(iso2) && isInMode(iso2);
   const iso2s = matchTyped(raw, indexes, isOpen);
-  if (!iso2s.length) return;
-
   for (const iso2 of iso2s) acceptGuess(iso2);
-  pendingEndings = nameEndings(raw, indexes, iso2s);
 }
 
 // The colour alone would not tell screen readers which button is selected

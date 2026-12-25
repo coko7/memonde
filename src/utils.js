@@ -135,33 +135,9 @@ function matchInput(raw, indexes, guessed) {
   return { iso2: null, type: "nomatch" };
 }
 
-/**
- * As-you-type matching: returns the iso2s to credit without waiting for Enter.
- * Exact names only, and nothing while the text may still become another open
- * country ("Niger" → "Nigeria"); Enter accepts those.
- */
+// As-you-type matching: returns the iso2s to credit without waiting for Enter.
+// Exact names only, as soon as they are complete: typing "Nigeria" scores "Niger" first
 function matchTyped(raw, indexes, isOpen) {
   if (raw.length < 3) return [];
-
-  const key = normalize(raw);
-  const iso2s = (indexes.exactIndex.get(key) || []).filter(isOpen);
-  const mayContinue = indexes.fuzzyList.some(({ iso2, name }) =>
-    name !== key && name.startsWith(key) && !iso2s.includes(iso2) && isOpen(iso2));
-
-  return mayContinue ? [] : iso2s;
-}
-
-// A short alias scores before the full name is typed: "Bosnia" leaves "and Herzegovina"
-// to come. Returns those endings, so that they can be cleared instead of left as junk.
-function nameEndings(typed, indexes, iso2s) {
-  const key = normalize(typed);
-  return indexes.fuzzyList
-    .filter(({ iso2, name }) => iso2s.includes(iso2) && name !== key && name.startsWith(key))
-    .map(({ name }) => name.slice(key.length));
-}
-
-// False while a longer ending is still possible ("Rep" may become "Republic")
-function isNameEnding(raw, endings) {
-  const key = normalize(raw);
-  return endings.includes(key) && !endings.some(ending => ending !== key && ending.startsWith(key));
+  return (indexes.exactIndex.get(normalize(raw)) || []).filter(isOpen);
 }
