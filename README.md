@@ -13,7 +13,7 @@ Type a country name, hit Enter, and watch it light up on the map. The clock coun
 - **Fuzzy matching** — minor typos are forgiven; confusable pairs (Iran/Iraq, Niger/Nigeria, etc.) require the correct name
 - **Alternate names** — common aliases accepted (USA, Burma, Ivory Coast, DRC…)
 - **EN / FR** — switch between English and French; only the selected language's names count
-- **Interactive map** — guessed countries highlight green, missed ones reveal in red at the end; scroll to zoom, drag to pan
+- **Interactive map** — guessed countries highlight green, missed ones reveal in red at the end; scroll to zoom, drag to pan; click a revealed name in the table to see where it is
 - **Personal bests** — your best score and time for each mode and game type, kept in your browser
 - **System / light / dark theme** — follows your browser setting by default; switch in the top bar
 

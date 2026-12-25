@@ -81,6 +81,8 @@ World map is D3 + TopoJSON (`visionscarto-world-atlas` 110m, loaded from CDN) jo
 - `window.ISLANDS`: GeoJSON features for 24 small island states, joined like any other country. Real shapes, but each island is enlarged around its own centre and small ones are dropped, so they are not to scale. Tiny or thin ones carry `stroke`: their outline takes the fill colour (`.thin`), at that width, because the dark outline would hide guessed/missed colours.
 - `MICRO_DOTS`: hardcoded `[lon, lat]` centroids for the 5 micro-states that touch their neighbours, so cannot be enlarged (Vatican, Monaco, San Marino, Liechtenstein, Andorra) — rendered as small circles instead of paths.
 
+`locateOnMap()` answers a click on a revealed table cell: the country blinks and a ring closes in on it. It zooms only once the round is over, on the largest polygon (`mainlandBox()`). Empty cells must never react, that would give the answer away.
+
 ### Continent table (`src/ui.js`)
 
 Pre-built with all countries per continent (alphabetical) and revealed as guessed. World mode has a column per continent; a single-continent mode shows only that continent, spread over the same 6 columns under one header. The text of unguessed cells is kept out of the DOM (`hiddenCellContent`), because selecting, copying or find-in-page would spoil it; unrevealed cells get `missed-cell` styling at game end. Rebuilt in full on language change or game restart — don't try to patch it incrementally outside of `revealInTable`/`updateTableHeader`.

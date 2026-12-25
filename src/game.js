@@ -467,6 +467,21 @@ window.addEventListener("beforeunload", e => {
 });
 btnCopySummary.addEventListener("click", copySummary);
 
+// Only revealed cells: an empty one would give its answer away
+function locateCell(e) {
+  const cell = e.target.closest(".guessed-cell, .missed-cell");
+  if (cell) locateOnMap(cell.dataset.iso2, state.status === "ended");
+}
+tableBody.addEventListener("click", locateCell);
+tableBody.addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault(); // Space would scroll the page
+  locateCell(e);
+});
+tableBody.addEventListener("mousedown", e => {
+  if (state.status === "running") e.preventDefault(); // keeps the focus in the input
+});
+
 /* ── Init ── */
 (async function init() {
   // Language: saved preference → browser locale → default 'en'

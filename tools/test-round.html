@@ -61,6 +61,29 @@ async function run() {
   // Finding every country ends the round without Give Up
   await play(page.COUNTRIES.filter(c => c.continent === "South America").map(c => c.name.en));
   equal(best().score, 12, "best after a complete round");
+
+  // Clicking a revealed cell points at the country, and zooms only after the round
+  const cell = iso2 => page.document.querySelector(`td[data-iso2="${iso2}"]`);
+  const rings = () => page.document.querySelectorAll(".locate-ring").length;
+  const zoom = () => page.d3.zoomTransform(el("world-map")).k;
+  // Zooms without animation: headless Chrome on a virtual clock stops drawing frames
+  page.d3.selection.prototype.transition = function () { return { duration: () => this }; };
+  el("btn-action").click();
+  await wait(600); // Give Up ignores the first 500 ms
+  el("country-input").value = "Peru";
+  el("country-input").dispatchEvent(new page.Event("input"));
+  const roundZoom = zoom();
+  cell("BR").click();
+  equal(rings(), 0, "rings after clicking an empty cell");
+  cell("PE").click();
+  equal(rings(), 1, "rings after clicking a found cell");
+  equal(zoom(), roundZoom, "zoom during the round");
+  el("btn-action").click();
+  el("confirm-ok").click();
+  cell("UY").click();
+  equal(rings(), 1, "rings after clicking a missed cell");
+  equal(zoom() > roundZoom, true, "zooms in after the round");
+  el("btn-action").click();
 }
 
 (async () => {
