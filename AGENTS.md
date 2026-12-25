@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## What this is
 
-MéMonde — a single-page, no-backend browser game where the player types country names to guess all 197 countries of the world as fast as possible (count-up timer, no time limit). Lives at https://coko7.github.io/memonde, deployed via GitHub Pages (`.github/workflows/`) on every push to `main`. Only the files copied in the workflow's "Collect the site files" step are published: a new file the page loads must be added there, and to `FILES` in `sw.js`.
+MéMonde — a single-page, no-backend browser game where the player types country names to guess all 197 countries of the world as fast as possible (count-up timer, no time limit). Lives at https://coko7.github.io/memonde/, deployed via GitHub Pages (`.github/workflows/`) on every push to `main`. Only the files copied in the workflow's "Collect the site files" step are published: a new file the page loads must be added there, and to `FILES` in `sw.js`.
 
 ## Commands
 
@@ -38,7 +38,7 @@ Everything is globals off `window` — no imports/exports. Load order in `index.
 
 ### Offline play (`sw.js`)
 
-A service worker, registered at the end of `init()`, saves every file in `FILES` (CDN scripts and world map included) on the first visit. It always tries the network first and uses the saved copy only when that fails, so a deploy shows immediately and there is no cache version to bump.
+A service worker, registered at the end of `init()`, saves every file in `FILES` (CDN scripts and world map included) on the first visit. It always tries the network first and uses the saved copy only when that fails or takes over 4 seconds, so a deploy shows immediately and there is no cache version to bump.
 
 ### Data pipeline (`tools/build-data.mjs`)
 
@@ -50,7 +50,7 @@ Source data is `dr5hn/countries-states-cities-database`'s `countries.json` (250 
 4. Derives `continent` from the dataset's `region`, except `region === "Americas"` is split by `subregion` (`South America` vs everything else → `North America`).
 5. Asserts `out.length === 197` and that every entry has non-empty EN/FR names before writing `data/countries.js`.
 
-Capitals follow the same pattern: `CAPITAL_OVERRIDES` fixes the source's English capital, `CAPITAL_FR` holds the French name for all 197 (the source has no capital translations, so this is hand-maintained and has no fallback), and `CAPITAL_ALIASES` lists accepted alternates (variant spellings, secondary capitals like La Paz or Cape Town). The build fails on any capital/alias that collides after `normalize()`-style folding, except canonical capitals of countries grouped in `SHARED_CAPITALS` (Israel and Palestine both have Jerusalem).
+Capitals follow the same pattern: `CAPITAL_OVERRIDES` fixes the source's English capital, `CAPITAL_FR` holds the French name for all 197 (the source has no capital translations, so this is hand-maintained and has no fallback), and `CAPITAL_ALIASES` lists accepted alternates (variant spellings, secondary capitals like La Paz or Cape Town). `tools/test-matching.mjs` fails on any name, capital or alias shared by two countries, except Jerusalem (Israel and Palestine).
 
 Each emitted country record: `{ iso2, numeric, continent, name: {en, fr}, capital: {en, fr}, aliases: {en: [], fr: []}, capitalAliases: {en: [], fr: []} }`. `numeric` is the ISO 3166-1 numeric code, used to join against the TopoJSON world map (`feature.id === country.numeric`).
 

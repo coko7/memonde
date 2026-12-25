@@ -95,12 +95,15 @@ function buildIndexes(countries, lang, field = "name") {
 function matchResult(iso2s, guessed) {
   const fresh = iso2s.filter(iso2 => !guessed.has(iso2));
   return fresh.length
-    ? { iso2: fresh[0], iso2s: fresh, type: "correct" }
-    : { iso2: iso2s[0], iso2s, type: "duplicate" };
+    ? { iso2s: fresh, type: "correct" }
+    : { iso2s, type: "duplicate" };
 }
 
-// Other places, one or two letters from a country (Guyana, Saint-Marin): not typos
-const NOT_TYPOS = ["guyane", "saintmartin"];
+// Other places, one or two letters from an answer (Guyana, Saint-Marin, Tanzania, Vannes): not typos
+const NOT_TYPOS = [
+  "guyane", "saintmartin", "tasmania", "tasmanie", "siberia", "iberia", "bali", "prussia",
+  "sandiego", "castres", "cannes", "mantes", "saintmalo", "maine",
+];
 
 function matchInput(raw, indexes, guessed) {
   if (!raw.trim()) return null;
@@ -113,7 +116,7 @@ function matchInput(raw, indexes, guessed) {
     return matchResult(exactIndex.get(normalizedInput), guessed);
   }
 
-  if (NOT_TYPOS.includes(normalizedInput)) return { iso2: null, type: "nomatch" };
+  if (NOT_TYPOS.includes(normalizedInput)) return { type: "nomatch" };
 
   // 2. Test via Fuzzy match: the nearest name wins.
   // No typo allowed on very short input, or "d" would match the alias "DR".
@@ -132,7 +135,7 @@ function matchInput(raw, indexes, guessed) {
   if (iso2s.length === 1 || sameName) return matchResult(iso2s, guessed);
 
   // Nothing close, or a tie ("nigera": Niger or Nigeria?) → reject
-  return { iso2: null, type: "nomatch" };
+  return { type: "nomatch" };
 }
 
 // As-you-type matching: returns the iso2s to credit without waiting for Enter.

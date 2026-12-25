@@ -63,7 +63,7 @@ const ALIASES = {
   GB: { en: ["UK", "Britain", "Great Britain", "England"], fr: ["UK", "Angleterre", "Grande-Bretagne"] },
   GM: { en: ["Gambia"], fr: [] },
   GQ: { en: ["Equat Guinea", "Guinea Equat"], fr: ["Equat Guinée", "Guinée Equat"] },
-  GW: { en: ["Bisseau"], fr: ["Bissau"] },
+  GW: { en: ["Bissau"], fr: ["Bissau"] },
   KG: { en: [], fr: ["Kirghizie", "Kirghizstan"] },
   KN: { en: ["Saint Kitts", "St Kitts", "St Kitts and Nevis"], fr: ["Saint Christophe", "St Christophe"] },
   KP: { en: ["Nth Korea", "N Korea", "DPRK"], fr: ["Corée Nord", "Corée N"] },
@@ -167,11 +167,6 @@ const CAPITAL_FR = {
   SB: "Honiara", TO: "Nuku'alofa", TV: "Funafuti", VU: "Port-Vila",
 };
 
-// Countries that share one capital. Naming it credits all of them in one go.
-const SHARED_CAPITALS = [
-  ["IL", "PS"], // Jerusalem
-];
-
 // Accepted alternate spellings for capitals, per language. Also covers countries
 // with several capitals (seat of government, judicial capital, former capital…).
 const CAPITAL_ALIASES = {
@@ -253,25 +248,7 @@ for (const country of out) {
   if (!country.capital.en) throw new Error(`Missing EN capital for ${country.iso2}`);
   if (!country.capital.fr) throw new Error(`Missing FR capital for ${country.iso2}`);
 }
-for (const lang of ["en", "fr"]) {
-  const seen = new Map(); // folded name → iso2
-  for (const country of out) {
-    for (const capital of [country.capital[lang], ...country.capitalAliases[lang]]) {
-      // Same folding as normalize() in src/utils.js, so collisions match what the game sees
-      const key = capital.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
-      if (seen.has(key)) {
-        const owner = seen.get(key);
-        const shared = capital === country.capital[lang]
-          && SHARED_CAPITALS.some(group => group.includes(owner) && group.includes(country.iso2));
-        if (shared) continue;
-        throw new Error(owner === country.iso2
-          ? `Redundant ${lang} capital alias "${capital}" (${country.iso2})`
-          : `Duplicate ${lang} capital "${capital}" (${country.iso2}, ${owner})`);
-      }
-      seen.set(key, country.iso2);
-    }
-  }
-}
+// Names shared by two countries are caught by tools/test-matching.mjs
 
 // Compute number of countries per continent
 const counts = {};

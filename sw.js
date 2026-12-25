@@ -31,14 +31,21 @@ self.addEventListener("fetch", event => {
   }
 });
 
+const SLOW_MS = 4000;
+
 // The network comes first, so a new version shows as soon as it is deployed.
-// The saved copy replaces a failed request, but also an error page from the server
+// The saved copy replaces a failed request, an error page from the server, or an answer that takes too long
 async function networkFirst(event, url) {
-  const response = await fetch(event.request).catch(() => Response.error());
-  if (response.ok) {
-    const copy = response.clone();
-    event.waitUntil(caches.open(CACHE).then(cache => cache.put(url, copy)));
-    return response;
-  }
-  return (await (await caches.open(CACHE)).match(url)) || response;
+  const cache = await caches.open(CACHE);
+  // "no-cache" asks the server if our own files changed: the browser may reuse them for 10 minutes,
+  // and mix old and new ones after a deploy. The CDN files have a version in their URL
+  const ours = url.startsWith(self.location.origin);
+  const network = (ours ? fetch(url, { cache: "no-cache" }) : fetch(event.request)).catch(() => Response.error());
+  // Also saves an answer that comes too late for this page
+  event.waitUntil(network.then(response => response.ok && cache.put(url, response.clone())));
+
+  const slow = new Promise(resolve => setTimeout(resolve, SLOW_MS));
+  const response = await Promise.race([network, slow]);
+  if (response?.ok) return response;
+  return (await cache.match(url)) || network;
 }
