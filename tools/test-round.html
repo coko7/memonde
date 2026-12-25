@@ -84,6 +84,16 @@ async function run() {
   equal(rings(), 1, "rings after clicking a missed cell");
   equal(zoom() > roundZoom, true, "zooms in after the round");
   el("btn-action").click();
+
+  // French departments: Paris is drawn twice, and both shapes are highlighted
+  el("mode-select").value = "fr-departments";
+  el("mode-select").dispatchEvent(new page.Event("change"));
+  while (el("btn-action").disabled) await wait(50);
+  el("btn-action").click();
+  el("country-input").value = "Paris";
+  el("country-input").dispatchEvent(new page.Event("input"));
+  equal(el("score-display").textContent, "Score 1/101", "score in the departments mode");
+  equal(page.document.querySelectorAll("#world-map .guessed").length, 2, "shapes of Paris");
 }
 
 (async () => {

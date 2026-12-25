@@ -12,6 +12,7 @@ No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tag
 
 - **Generate country data**: `node tools/build-data.mjs` — reads `data/countries.json`, writes `data/countries.js`. Run this once after cloning, and whenever the tables in that script change.
 - **Regenerate island shapes**: `node tools/build-islands.mjs` — downloads the 10m Natural Earth map and writes `data/islands.js`, which is committed. Only needed when the tables in that script change.
+- **Regenerate the French map**: `node tools/build-france.mjs` — downloads the department outlines and writes `data/france-map.json`, which is committed. Takes about a minute. Only needed when the layout in that script changes.
 - **Run locally**: `python3 -m http.server` from repo root, then open `http://localhost:8000`.
 - **Test answer matching**: `node tools/test-matching.mjs` (needs the generated data). CI runs it on every pull request and before each deploy, then checks in headless Chrome that the page starts.
 - **Test a full round**: run locally, then open `http://localhost:8000/tools/test-round.html` — plays rounds in the real page and checks score, table and saved bests. CI runs it in headless Chrome.
@@ -25,6 +26,7 @@ No package.json, no bundler. This is plain HTML/CSS/JS loaded via `<script>` tag
 data/countries.js       → window.COUNTRIES (generated, do not hand-edit)
 data/islands.js         → window.ISLANDS (generated, do not hand-edit)
 data/us-states.js       → window.US_STATES (hand-maintained)
+data/france.js          → window.FR_DEPARTMENTS, window.FR_REGIONS (hand-maintained)
 d3 + topojson (CDN)     → world map rendering
 src/utils.js            → normalize(), levenshtein(), buildIndexes(), matchInput(), matchTyped(), loadPref()/savePref()
 src/ui.js               → STRINGS, DOM refs, map rendering, table rendering, feedback, theme
@@ -74,6 +76,8 @@ Indexes are rebuilt whenever the language toggles (EN/FR are fully separate acce
 ### Map (`src/ui.js`)
 
 `showMap()` shows the map of a mode, downloaded and drawn on first use: the world (`drawWorld()`), or the `draw` function of an `EXTRA_MODES` entry, such as the US states (`drawStates()`). The states come from `us-atlas`, already projected with Alaska and Hawaii inset, and are joined to `window.US_STATES` by English name. DC is drawn but not playable.
+
+The two French modes share `data/france-map.json` (`drawFrance()`), already projected, with the overseas departments moved next to the mainland. Shapes are joined by INSEE code; ids are `FR-D75` for a department and `FR-R11` for a region, because the codes overlap. Paris and its three neighbours are too small to see, so the departments map also has an enlarged copy of them: the copy is their main shape (`pathByIso2`), the real one is listed in `pathsByParent`.
 
 World map is D3 + TopoJSON (`visionscarto-world-atlas` 110m, loaded from CDN) joined to `window.COUNTRIES` by numeric ISO code. The projection is rotated by 11° so the map is cut at 169°W, which keeps Samoa and Tonga next to the rest of Oceania. Three special-case mechanisms layered on top:
 

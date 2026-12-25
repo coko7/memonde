@@ -14,11 +14,20 @@ const STRINGS = {
     cancel: "Cancel",
     playAgain: "Play Again",
     inputPlaceholder: "Type a country…",
-    inputPlaceholderByMode: { "us-states": "Type a state…" },
+    inputPlaceholderByMode: {
+      "us-states": "Type a state…",
+      "fr-departments": "Type a department…",
+      "fr-regions": "Type a region…",
+    },
     inputPlaceholderCapital: "Type a capital…",
+    inputPlaceholderCapitalByMode: {
+      "fr-departments": "Type a prefecture…",
+      "fr-regions": "Type a prefecture…",
+    },
     typeCountries: "Countries",
-    typeByMode: { "us-states": "States" },
+    typeByMode: { "us-states": "States", "fr-departments": "Departments", "fr-regions": "Regions" },
     typeCapitals: "Capitals",
+    typeCapitalsByMode: { "fr-departments": "Prefectures", "fr-regions": "Prefectures" },
     gameTypeLabel: "Type:",
     alreadyGot: "already got it",
     notFound: "not found",
@@ -34,6 +43,8 @@ const STRINGS = {
       "South America": "S. America",
       "Oceania": "Oceania",
       "us-states": "US states",
+      "fr-departments": "French departments",
+      "fr-regions": "French regions",
     },
   },
   fr: {
@@ -50,11 +61,20 @@ const STRINGS = {
     cancel: "Annuler",
     playAgain: "Rejouer",
     inputPlaceholder: "Tapez un pays…",
-    inputPlaceholderByMode: { "us-states": "Tapez un État…" },
+    inputPlaceholderByMode: {
+      "us-states": "Tapez un État…",
+      "fr-departments": "Tapez un département…",
+      "fr-regions": "Tapez une région…",
+    },
     inputPlaceholderCapital: "Tapez une capitale…",
+    inputPlaceholderCapitalByMode: {
+      "fr-departments": "Tapez une préfecture…",
+      "fr-regions": "Tapez une préfecture…",
+    },
     typeCountries: "Pays",
-    typeByMode: { "us-states": "États" },
+    typeByMode: { "us-states": "États", "fr-departments": "Départements", "fr-regions": "Régions" },
     typeCapitals: "Capitales",
+    typeCapitalsByMode: { "fr-departments": "Préfectures", "fr-regions": "Préfectures" },
     gameTypeLabel: "Type :",
     alreadyGot: "déjà trouvé",
     notFound: "introuvable",
@@ -70,15 +90,19 @@ const STRINGS = {
       "South America": "Amér. Sud",
       "Oceania": "Océanie",
       "us-states": "États américains",
+      "fr-departments": "Départements français",
+      "fr-regions": "Régions françaises",
     },
   },
 };
 
 const CONTINENTS = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"];
 // Modes with their own records and map: World does not include them.
-// Each one also needs its texts in STRINGS: continents, typeByMode, inputPlaceholderByMode
+// Each one also needs its texts in STRINGS: continents and the "ByMode" ones
 const EXTRA_MODES = {
   "us-states": { records: window.US_STATES, emoji: "🇺🇸", draw: drawStates },
+  "fr-departments": { records: window.FR_DEPARTMENTS, emoji: "🇫🇷", draw: drawDepartments },
+  "fr-regions": { records: window.FR_REGIONS, emoji: "🇫🇷", draw: drawRegions },
 };
 
 /* ── DOM refs ── */
@@ -199,7 +223,7 @@ function buildModeOptions(language, selectedMode) {
 /* ── Map ── */
 let pathByIso2 = {};
 let dotByIso2 = {};
-let pathsByParent = {}; // parentIso2 → [element] for dependent territories
+let pathsByParent = {}; // iso2 → [element] drawn besides the main one: dependent territories, the real Paris area
 let mapSvg, mapZoom, mapPathGen, mapWidth, mapHeight;
 const mapGroups = {}; // "world" | one of EXTRA_MODES → <g> selection, only one is visible
 const mapLoads = {};  // "world" | one of EXTRA_MODES → promise, settled once the map is drawn
@@ -323,6 +347,45 @@ async function drawStates(mapGroup) {
       if (!iso2) return; // Washington DC is drawn, but is not a state
       this.dataset.iso2 = iso2;
       this.classList.add("in-set");
+      pathByIso2[iso2] = this;
+    });
+}
+
+// Already projected by tools/build-france.mjs. The overseas shapes are moved next to the mainland
+async function drawFrance(mapGroup, objectName, idPrefix) {
+  const map = await d3.json("data/france-map.json", { signal: AbortSignal.timeout(15000) });
+  const shapes = topojson.feature(map, map.objects[objectName]);
+  const path = d3.geoPath(d3.geoIdentity().fitSize([mapWidth, mapHeight], shapes));
+
+  mapGroup.selectAll("path")
+    .data(shapes.features)
+    .enter().append("path")
+    .attr("class", "in-set")
+    .attr("d", path)
+    .each(function (d) {
+      this.dataset.iso2 = idPrefix + d.id;
+      pathByIso2[this.dataset.iso2] = this;
+    });
+  return { map, path };
+}
+
+async function drawRegions(mapGroup) {
+  await drawFrance(mapGroup, "regions", "FR-R");
+}
+
+async function drawDepartments(mapGroup) {
+  const { map, path } = await drawFrance(mapGroup, "departments", "FR-D");
+
+  // Paris and its neighbours are tiny: an enlarged copy becomes their main shape
+  const paris = topojson.feature(map, map.objects.paris);
+  mapGroup.append("g").selectAll("path")
+    .data(paris.features)
+    .enter().append("path")
+    .attr("class", "in-set")
+    .attr("d", path)
+    .each(function (d) {
+      const iso2 = this.dataset.iso2 = "FR-D" + d.id;
+      pathsByParent[iso2] = [pathByIso2[iso2]];
       pathByIso2[iso2] = this;
     });
 }
