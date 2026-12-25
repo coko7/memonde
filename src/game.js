@@ -2,8 +2,8 @@
 let state = {
   status: "idle",   // idle | running | ended
   language: "en",
-  mode: "world",          // "world" | one of CONTINENTS | US_MODE
-  gameType: "countries",  // "countries" (states in US_MODE) | "capitals"
+  mode: "world",          // "world" | one of CONTINENTS | one of EXTRA_MODES
+  gameType: "countries",  // "countries" (or what the mode has instead, like states) | "capitals"
   guessed: new Set(),
   startTime: null,
   score: 0,
@@ -26,9 +26,10 @@ function makeDataset(countries, continents) {
   return { countries, continents, byContinent, byIso2: new Map(countries.map(c => [c.iso2, c])) };
 }
 
-// What the game is played on: read `dataset`, not window.COUNTRIES or window.US_STATES, except to draw the maps
+// What the game is played on: read `dataset`, not window.COUNTRIES or the records of EXTRA_MODES, except to draw the maps
 const WORLD_DATASET = makeDataset(window.COUNTRIES, CONTINENTS);
-const US_DATASET = makeDataset(window.US_STATES, [US_MODE]);
+const EXTRA_DATASETS = {}; // one of EXTRA_MODES → dataset, the mode being its only "continent"
+for (const [mode, { records }] of Object.entries(EXTRA_MODES)) EXTRA_DATASETS[mode] = makeDataset(records, [mode]);
 let dataset = WORLD_DATASET; // follows state.mode, see applyMode()
 
 const CONTINENT_EMOJIS = {
@@ -38,8 +39,8 @@ const CONTINENT_EMOJIS = {
   "Oceania": "🌏",
   "North America": "🌎",
   "South America": "🌎",
-  [US_MODE]: "🇺🇸",
 };
+for (const [mode, { emoji }] of Object.entries(EXTRA_MODES)) CONTINENT_EMOJIS[mode] = emoji;
 
 function getTargetCountries() {
   return state.mode === "world" ? dataset.countries : dataset.byContinent[state.mode];
@@ -100,10 +101,10 @@ function updateBestDisplay() {
     : "";
 }
 
-// "Countries", or "States" in the US mode
+// "Countries", or what the mode has instead ("States")
 function countriesLabel() {
   const str = STRINGS[state.language];
-  return state.mode === US_MODE ? str.typeStates : str.typeCountries;
+  return str.typeByMode[state.mode] ?? str.typeCountries;
 }
 
 function updateTypeTexts() {
@@ -111,7 +112,7 @@ function updateTypeTexts() {
   btnTypeCountry.textContent = countriesLabel();
   btnTypeCapital.textContent = str.typeCapitals;
   const text = state.gameType === "capitals" ? str.inputPlaceholderCapital
-    : state.mode === US_MODE ? str.inputPlaceholderState : str.inputPlaceholder;
+    : str.inputPlaceholderByMode[state.mode] ?? str.inputPlaceholder;
   inputEl.placeholder = text;
   inputEl.setAttribute("aria-label", text);
 }
@@ -125,7 +126,7 @@ function setMode(mode) {
 // Resolves once the map of the mode is on screen, or failed to load
 async function applyMode(mode) {
   state.mode = mode;
-  const newDataset = mode === US_MODE ? US_DATASET : WORLD_DATASET;
+  const newDataset = EXTRA_DATASETS[mode] ?? WORLD_DATASET;
   if (newDataset !== dataset) focusMapOnContinent("world"); // a zoom made on one map means nothing on the other
   dataset = newDataset;
   updateTypeTexts();
@@ -135,7 +136,7 @@ async function applyMode(mode) {
   // Start needs the map, but a failed download must not block the game
   btnAction.disabled = true;
   try {
-    await showMap(mode === US_MODE ? "us" : "world");
+    await showMap(mode);
   } catch (err) {
     console.error("Playing without the map:", err);
   }
@@ -494,7 +495,7 @@ tableBody.addEventListener("mousedown", e => {
 
   // Mode: saved preference → default 'world'
   const savedMode = loadPref("mode");
-  const mode = [...CONTINENTS, US_MODE].includes(savedMode) ? savedMode : "world";
+  const mode = [...CONTINENTS, ...Object.keys(EXTRA_MODES)].includes(savedMode) ? savedMode : "world";
   buildModeOptions(lang, mode);
 
   // Game type: saved preference → default 'countries'

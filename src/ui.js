@@ -14,10 +14,10 @@ const STRINGS = {
     cancel: "Cancel",
     playAgain: "Play Again",
     inputPlaceholder: "Type a country…",
-    inputPlaceholderState: "Type a state…",
+    inputPlaceholderByMode: { "us-states": "Type a state…" },
     inputPlaceholderCapital: "Type a capital…",
     typeCountries: "Countries",
-    typeStates: "States",
+    typeByMode: { "us-states": "States" },
     typeCapitals: "Capitals",
     gameTypeLabel: "Type:",
     alreadyGot: "already got it",
@@ -50,10 +50,10 @@ const STRINGS = {
     cancel: "Annuler",
     playAgain: "Rejouer",
     inputPlaceholder: "Tapez un pays…",
-    inputPlaceholderState: "Tapez un État…",
+    inputPlaceholderByMode: { "us-states": "Tapez un État…" },
     inputPlaceholderCapital: "Tapez une capitale…",
     typeCountries: "Pays",
-    typeStates: "États",
+    typeByMode: { "us-states": "États" },
     typeCapitals: "Capitales",
     gameTypeLabel: "Type :",
     alreadyGot: "déjà trouvé",
@@ -75,7 +75,11 @@ const STRINGS = {
 };
 
 const CONTINENTS = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"];
-const US_MODE = "us-states"; // a mode of its own: World does not include it
+// Modes with their own records and map: World does not include them.
+// Each one also needs its texts in STRINGS: continents, typeByMode, inputPlaceholderByMode
+const EXTRA_MODES = {
+  "us-states": { records: window.US_STATES, emoji: "🇺🇸", draw: drawStates },
+};
 
 /* ── DOM refs ── */
 const timerEl = document.getElementById("timer-display");
@@ -182,7 +186,7 @@ function buildModeOptions(language, selectedMode) {
   worldOpt.textContent = str.world;
   modeSelectEl.appendChild(worldOpt);
 
-  for (const continent of [...CONTINENTS, US_MODE]) {
+  for (const continent of [...CONTINENTS, ...Object.keys(EXTRA_MODES)]) {
     const opt = document.createElement("option");
     opt.value = continent;
     opt.textContent = str.continents[continent];
@@ -197,8 +201,8 @@ let pathByIso2 = {};
 let dotByIso2 = {};
 let pathsByParent = {}; // parentIso2 → [element] for dependent territories
 let mapSvg, mapZoom, mapPathGen, mapWidth, mapHeight;
-const mapGroups = {}; // "world" | "us" → <g> selection, only one is visible
-const mapLoads = {};  // "world" | "us" → promise, settled once the map is drawn
+const mapGroups = {}; // "world" | one of EXTRA_MODES → <g> selection, only one is visible
+const mapLoads = {};  // "world" | one of EXTRA_MODES → promise, settled once the map is drawn
 const featuresByContinent = {}; // continent → [GeoJSON feature], playable countries only
 for (const continent of CONTINENTS) featuresByContinent[continent] = [];
 
@@ -251,7 +255,7 @@ function setupMap() {
     .attr("width", width).attr("height", height);
 
   // The paths of each map live in a group that receives the zoom transform
-  for (const name of ["world", "us"]) mapGroups[name] = svg.append("g");
+  for (const name of ["world", ...Object.keys(EXTRA_MODES)]) mapGroups[name] = svg.append("g");
 
   // Zoom behaviour
   const zoom = d3.zoom()
@@ -287,20 +291,21 @@ function setupMap() {
   });
 }
 
-// Shows one map, and downloads and draws it the first time
-function showMap(name) {
+// Shows the map of a mode, and downloads and draws it the first time
+function showMap(mode) {
+  const name = EXTRA_MODES[mode] ? mode : "world";
   if (!mapSvg) setupMap();
   for (const [key, group] of Object.entries(mapGroups)) {
     group.style("display", key === name ? null : "none");
   }
-  mapLoads[name] ??= (name === "us" ? drawStates() : drawWorld()).catch(err => {
+  mapLoads[name] ??= (EXTRA_MODES[mode]?.draw ?? drawWorld)(mapGroups[name]).catch(err => {
     delete mapLoads[name]; // so the next mode change tries again
     throw err;
   });
   return mapLoads[name];
 }
 
-async function drawStates() {
+async function drawStates(mapGroup) {
   // Already projected, with Alaska and Hawaii moved below the mainland: it only needs scaling
   const us = await d3.json(
     "https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-albers-10m.json",
@@ -309,7 +314,7 @@ async function drawStates() {
   const states = topojson.feature(us, us.objects.states);
   const idByName = new Map(window.US_STATES.map(s => [s.name.en, s.iso2]));
 
-  mapGroups.us.selectAll("path")
+  mapGroup.selectAll("path")
     .data(states.features)
     .enter().append("path")
     .attr("d", d3.geoPath(d3.geoIdentity().fitSize([mapWidth, mapHeight], states)))
@@ -322,7 +327,7 @@ async function drawStates() {
     });
 }
 
-async function drawWorld() {
+async function drawWorld(mapGroup) {
   // Start is disabled until this settles, so never wait forever
   const world = await d3.json(
     "https://cdn.jsdelivr.net/npm/visionscarto-world-atlas@1.0.1/world/110m.json",
@@ -336,7 +341,6 @@ async function drawWorld() {
     .fitSize([mapWidth, mapHeight], countries110m);
   const path = d3.geoPath().projection(projection);
   mapPathGen = path;
-  const mapGroup = mapGroups.world;
 
   // Build numeric → iso2 lookup
   const numericToIso2 = {};
@@ -404,7 +408,7 @@ const FIXED_BOUNDS = { Europe: [[-25, 34], [45, 72]] };
 function focusMapOnContinent(mode) {
   if (!mapSvg) return; // map failed to load
   const features = featuresByContinent[mode];
-  if (!features) { // World and US states: the whole map
+  if (!features) { // World and EXTRA_MODES: the whole map
     mapSvg.transition().duration(400).call(mapZoom.transform, d3.zoomIdentity);
     return;
   }
