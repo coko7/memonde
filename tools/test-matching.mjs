@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 // The game files are plain scripts sharing globals, so load them the same way
 globalThis.window = globalThis;
-for (const file of ["../data/countries.js", "../data/us-states.js", "../src/utils.js"]) {
+for (const file of ["../data/countries.js", "../data/us-states.js", "../data/france.js", "../data/france-map.js", "../src/utils.js"]) {
   vm.runInThisContext(fs.readFileSync(new URL(file, import.meta.url), "utf8"));
 }
 
@@ -37,7 +37,7 @@ function type(text, lang = "en", inMode = () => true, field = "name", countries 
 // Every displayed name is accepted on Enter
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const countries of [COUNTRIES, US_STATES]) {
+    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS]) {
       for (const country of countries) {
         assert(enter(country[field][lang], lang, field, new Set(), countries).iso2s?.includes(country.iso2),
           `${lang} ${field} of ${country.iso2} is not accepted`);
@@ -81,7 +81,7 @@ assert.equal(type("Bosnia and Herzegovina"), "BA+andherzegovina");
 assert.equal(type("Soudan du Sud", "fr"), "SD+dusud");
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const countries of [COUNTRIES, US_STATES]) {
+    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS]) {
       for (const country of countries) {
         const only = iso2 => iso2 === country.iso2;
         assert.equal(type(country[field][lang], lang, only, field, countries).split("+")[0], country.iso2,
@@ -95,7 +95,7 @@ for (const lang of ["en", "fr"]) {
 // Reads fuzzyList: exactIndex silently skips an alias that is already taken
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const countries of [COUNTRIES, US_STATES]) {
+    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS]) {
       const owners = new Map(); // name → iso2
       for (const { iso2, name } of buildIndexes(countries, lang, field).fuzzyList) {
         const owner = owners.get(name) ?? iso2;
@@ -117,5 +117,24 @@ assert.equal(state("Virginie", "fr"), "US-VA");
 assert.equal(state("Virginie-Occidentale", "fr"), "US-VA+occidentale");
 assert.equal(state("St Paul", "en", "capital"), "US-MN");
 assert.equal(type("Texas"), "+texas");
+
+// French departments and regions
+const { objects } = FRANCE_MAP;
+for (const [records, count, shapes, idPrefix] of [
+  [FR_DEPARTMENTS, 101, objects.departments, "FR-D"],
+  [FR_REGIONS, 18, objects.regions, "FR-R"],
+]) {
+  const drawn = shapes.geometries.filter(g => g.arcs?.length).map(g => idPrefix + g.id);
+  assert.equal(records.length, count);
+  assert.deepEqual(records.map(r => r.iso2).sort(), drawn.sort(), "records and shapes differ");
+}
+const department = (text, lang, field) => type(text, lang, () => true, field, FR_DEPARTMENTS);
+const region = (text, lang, field) => type(text, lang, () => true, field, FR_REGIONS);
+assert.equal(department("cote d'or", "fr"), "FR-D21");
+assert.equal(department("Seine-St-Denis", "fr"), "FR-D93");
+assert.equal(department("Loiret", "fr"), "FR-D42+t"); // Loire scores first
+assert.equal(department("St Étienne", "fr", "capital"), "FR-D42");
+assert.equal(region("Bretagne", "en"), "FR-R53");
+assert.equal(region("PACA", "fr"), "FR-R93");
 
 console.log("Answer matching OK");

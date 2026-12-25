@@ -106,11 +106,18 @@ function countriesLabel() {
   return str.typeByMode[state.mode] ?? str.typeCountries;
 }
 
+// "Capitals", or "Prefectures"
+function capitalsLabel() {
+  const str = STRINGS[state.language];
+  return str.typeCapitalsByMode[state.mode] ?? str.typeCapitals;
+}
+
 function updateTypeTexts() {
   const str = STRINGS[state.language];
   btnTypeCountry.textContent = countriesLabel();
-  btnTypeCapital.textContent = str.typeCapitals;
-  const text = state.gameType === "capitals" ? str.inputPlaceholderCapital
+  btnTypeCapital.textContent = capitalsLabel();
+  const text = state.gameType === "capitals"
+    ? str.inputPlaceholderCapitalByMode[state.mode] ?? str.inputPlaceholderCapital
     : str.inputPlaceholderByMode[state.mode] ?? str.inputPlaceholder;
   inputEl.placeholder = text;
   inputEl.setAttribute("aria-label", text);
@@ -350,7 +357,7 @@ function resultHeader() {
   const str = STRINGS[state.language];
   const modeLabel = state.mode === "world" ? str.world : str.continents[state.mode];
   const typeLine = state.gameType === "capitals"
-    ? `🏛️ ${str.gameTypeLabel} ${str.typeCapitals}`
+    ? `🏛️ ${str.gameTypeLabel} ${capitalsLabel()}`
     : `🚩 ${str.gameTypeLabel} ${countriesLabel()}`;
 
   return [

@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp -r index.html preview.png styles.css sw.js src _site/
-          cp data/countries.js data/islands.js data/us-states.js _site/data/
+          cp data/countries.js data/islands.js data/us-states.js data/france.js data/france-map.js _site/data/
 
       # Catches what the matching test cannot: a broken script load order, a missing file, an error at startup.
       # Runs on _site, so a file left out of it fails here instead of on the live site
