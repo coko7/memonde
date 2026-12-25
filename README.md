@@ -3,7 +3,7 @@
 <img width="1280" height="640" alt="MéMonde: a world map with the guessed countries in green" src="preview.png" />
 
 A single-page browser game where you try to name all 197 countries of the world as fast as you can.
-Type a country name, hit Enter, and watch it light up on the map. The clock counts up: there is no time limit.
+Type a country name and watch it light up on the map. The clock counts up: there is no time limit.
 
 ## ✨ Features
 

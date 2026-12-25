@@ -84,6 +84,28 @@ async function run() {
   equal(rings(), 1, "rings after clicking a missed cell");
   equal(zoom() > roundZoom, true, "zooms in after the round");
   el("btn-action").click();
+
+  // "Niger" may become "Nigeria": it scores after a pause, and "ia" can still follow
+  el("mode-select").value = "Africa";
+  el("mode-select").dispatchEvent(new page.Event("change"));
+  while (el("btn-action").disabled) await wait(50);
+  el("btn-action").click();
+  const input = async (text, ms) => {
+    el("country-input").value = text;
+    el("country-input").dispatchEvent(new page.Event("input"));
+    await wait(ms);
+    return el("score-value").textContent;
+  };
+  equal(await input("Guinea-", 1200), "0", "score after a pause on a hyphen");
+  equal(await input("Niger", 300), "0", "score before the pause ends");
+  equal(await input("Nige", 1200), "0", "score after deleting a letter");
+  equal(await input("Niger", 1200), "1", "score after the pause");
+  equal(el("country-input").value, "", "input after the pause");
+  equal(await input("i", 0), "1", "score after one more letter");
+  equal(await input("ia", 0), "2", "score once the longer name is complete");
+  equal(el("country-input").value, "", "input after the longer name");
+  el("btn-action").click();
+  el("confirm-ok").click();
 }
 
 (async () => {

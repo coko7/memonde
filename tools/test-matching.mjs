@@ -82,6 +82,12 @@ assert.equal(type("Guinea-Bissau"), "GW");
 assert.equal(type("Soudan du Sud", "fr"), "SS");
 assert.equal(type("Dominica", "en", iso2 => iso2 !== "DO"), "DM");
 
+// After a pause in the typing, the held name counts, but still only exact names
+const paused = (text, lang = "en") => matchTyped(text, buildIndexes(COUNTRIES, lang), () => true, true).join();
+assert.equal(paused("Niger"), "NE");
+assert.equal(paused("Soudan", "fr"), "SD");
+assert.equal(paused("Nige"), "");
+
 // A short alias scores early, and the rest of the name is not left in the box
 assert.equal(type("Bosnia and Herzegovina"), "BA");
 assert.equal(type("BosniaFrance"), "BA,FR");

@@ -138,9 +138,9 @@ function matchInput(raw, indexes, guessed) {
 /**
  * As-you-type matching: returns the iso2s to credit without waiting for Enter.
  * Exact names only, and nothing while the text may still become another open
- * country ("Niger" → "Nigeria"); Enter accepts those.
+ * country ("Niger" → "Nigeria"); a pause in the typing (`paused`) or Enter accepts those.
  */
-function matchTyped(raw, indexes, isOpen) {
+function matchTyped(raw, indexes, isOpen, paused = false) {
   if (raw.length < 3) return [];
 
   const key = normalize(raw);
@@ -148,7 +148,7 @@ function matchTyped(raw, indexes, isOpen) {
   const mayContinue = indexes.fuzzyList.some(({ iso2, name }) =>
     name !== key && name.startsWith(key) && !iso2s.includes(iso2) && isOpen(iso2));
 
-  return mayContinue ? [] : iso2s;
+  return mayContinue && !paused ? [] : iso2s;
 }
 
 // A short alias scores before the full name is typed: "Bosnia" leaves "and Herzegovina"

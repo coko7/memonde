@@ -61,7 +61,7 @@ Input matching order on Enter (`matchInput`):
 2. **Exact match** against `exactIndex` (canonical names + aliases, built per-language via `buildIndexes(countries, lang)`). It maps each name to an array of iso2s: a shared capital lists several, and one answer credits every not-yet-guessed country on it (`matchInput` returns them as `iso2s`).
 3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤7 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart.
 
-While typing (`matchTyped`), only exact names count, and a name that starts a longer name of another open country is held back: "Niger" waits for Enter as long as Nigeria is still to find. Short aliases score early ("Bosnia"), so `nameEndings` lists what may still be typed ("and Herzegovina") and `handleInput` clears it instead of leaving junk for the next answer.
+While typing (`matchTyped`), only exact names count, and a name that starts a longer name of another open country is held back: "Niger" waits as long as Nigeria is still to find. It scores on Enter, or after `PAUSE_MS` without typing (`handleInput`), unless the text ends with a space or a hyphen. `pausedName` then remembers it, so typing "ia" next still scores Nigeria. Short aliases score early ("Bosnia"), so `nameEndings` lists what may still be typed ("and Herzegovina") and `handleInput` clears it instead of leaving junk for the next answer.
 
 `tools/test-matching.mjs` mirrors the loop in `handleInput`: change both together.
 
