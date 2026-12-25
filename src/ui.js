@@ -210,6 +210,7 @@ const TERRITORIES = [
 ];
 let feedbackTimeout = null;
 let mapTooltipTimeout = null;
+let locateTimeout = null;
 
 function showMapTooltip(name, x, y) {
   clearTimeout(mapTooltipTimeout);
@@ -463,6 +464,55 @@ function highlightCountry(iso2, cls) {
   for (const el of (pathsByParent[iso2] || [])) el.classList.add(cls);
 }
 
+// Bounds of the largest polygon only: France includes French Guiana, and Fiji crosses the map edge
+function mainlandBox(el) {
+  if (el.tagName === "circle") return { cx: +el.getAttribute("cx"), cy: +el.getAttribute("cy"), w: 0, h: 0 };
+  let best = null;
+  for (const ring of el.getAttribute("d").split("M").slice(1)) {
+    const points = ring.split(/[LZ]/).filter(Boolean).map(p => p.split(",").map(Number));
+    const [x0, x1] = d3.extent(points, p => p[0]);
+    const [y0, y1] = d3.extent(points, p => p[1]);
+    const box = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+    if (!best || box.w * box.h > best.w * best.h) best = box;
+  }
+  return best;
+}
+
+// Points at a country: its shapes blink and a ring closes in on it
+function locateOnMap(iso2, zoomIn) {
+  const el = pathByIso2[iso2] || dotByIso2[iso2];
+  if (!el) return; // map failed to load
+  const { cx, cy, w, h } = mainlandBox(el);
+
+  let scale = d3.zoomTransform(mapSvg.node()).k;
+  if (zoomIn) {
+    scale = Math.max(1, Math.min(6, 0.3 / Math.max(w / mapWidth, h / mapHeight)));
+    const extent = [[0, 0], [mapWidth, mapHeight]];
+    const target = d3.zoomIdentity
+      .translate(mapWidth / 2 - scale * cx, mapHeight / 2 - scale * cy).scale(scale);
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // A direct transform is not kept inside the map edges, unlike a drag
+    mapSvg.transition().duration(reducedMotion ? 0 : 500)
+      .call(mapZoom.transform, mapZoom.constrain()(target, extent, extent));
+    document.getElementById("map-container")
+      .scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+  }
+
+  clearLocated();
+  for (const shape of [el, ...(pathsByParent[iso2] || [])]) shape.classList.add("located");
+  d3.select(el.parentNode).append("circle")
+    .attr("class", "locate-ring")
+    .attr("cx", cx).attr("cy", cy)
+    .attr("r", Math.max(8, Math.min(40, Math.max(w, h) * scale * 0.6)) / scale); // 8 to 40px on screen
+  locateTimeout = setTimeout(clearLocated, 1800);
+}
+
+function clearLocated() {
+  clearTimeout(locateTimeout);
+  mapSvg.selectAll(".locate-ring").remove();
+  mapSvg.selectAll(".located").classed("located", false);
+}
+
 function revealMissed(guessed, targets) {
   for (const country of targets) {
     if (!guessed.has(country.iso2)) {
@@ -594,6 +644,8 @@ function revealMissedInTable(guessed, targets) {
   for (const country of targets) {
     if (!guessed.has(country.iso2)) revealInTable(country.iso2, true);
   }
+  // Keyboard access only once the round is over: up to 197 tab stops
+  for (const cell of tableBody.querySelectorAll("td[data-iso2]")) cell.tabIndex = 0;
 }
 
 /* ── Timer ── */
