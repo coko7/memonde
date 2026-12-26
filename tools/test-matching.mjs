@@ -5,7 +5,8 @@ import vm from "node:vm";
 
 // The game files are plain scripts sharing globals, so load them the same way
 globalThis.window = globalThis;
-for (const file of ["../data/countries.js", "../data/us-states.js", "../data/france.js", "../data/france-map.js", "../src/utils.js"]) {
+for (const file of ["../data/countries.js", "../data/us-states.js", "../data/france.js", "../data/france-map.js",
+  "../data/japan.js", "../data/japan-map.js", "../src/utils.js"]) {
   vm.runInThisContext(fs.readFileSync(new URL(file, import.meta.url), "utf8"));
 }
 
@@ -37,7 +38,7 @@ function type(text, lang = "en", inMode = () => true, field = "name", countries 
 // Every displayed name is accepted on Enter
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS]) {
+    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS, JP_PREFECTURES]) {
       for (const country of countries) {
         assert(enter(country[field][lang], lang, field, new Set(), countries).iso2s?.includes(country.iso2),
           `${lang} ${field} of ${country.iso2} is not accepted`);
@@ -69,7 +70,7 @@ assert.equal(credited("Saint-Martin", "fr", "capital"), "nomatch");
 for (const place of vm.runInThisContext("NOT_TYPOS")) {
   for (const lang of ["en", "fr"]) {
     for (const field of ["name", "capital"]) {
-      for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS]) {
+      for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS, JP_PREFECTURES]) {
         if (buildIndexes(countries, lang, field).exactIndex.has(place)) continue; // Maine is a state
         assert.equal(credited(place, lang, field, new Set(), countries), "nomatch", place);
       }
@@ -93,7 +94,7 @@ assert.equal(type("Bosnia and Herzegovina"), "BA+andherzegovina");
 assert.equal(type("Soudan du Sud", "fr"), "SD+dusud");
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS]) {
+    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS, JP_PREFECTURES]) {
       for (const country of countries) {
         const only = iso2 => iso2 === country.iso2;
         assert.equal(type(country[field][lang], lang, only, field, countries).split("+")[0], country.iso2,
@@ -107,7 +108,7 @@ for (const lang of ["en", "fr"]) {
 // Reads fuzzyList: exactIndex silently skips an alias that is already taken
 for (const lang of ["en", "fr"]) {
   for (const field of ["name", "capital"]) {
-    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS]) {
+    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS, JP_PREFECTURES]) {
       const owners = new Map(); // name → iso2
       for (const { iso2, name } of buildIndexes(countries, lang, field).fuzzyList) {
         const owner = owners.get(name) ?? iso2;
@@ -130,11 +131,12 @@ assert.equal(state("Virginie-Occidentale", "fr"), "US-VA+occidentale");
 assert.equal(state("St Paul", "en", "capital"), "US-MN");
 assert.equal(type("Texas"), "+texas");
 
-// French departments and regions
+// French departments and regions, Japanese prefectures
 const { objects } = FRANCE_MAP;
 for (const [records, count, shapes, idPrefix] of [
   [FR_DEPARTMENTS, 101, objects.departments, "FR-D"],
   [FR_REGIONS, 18, objects.regions, "FR-R"],
+  [JP_PREFECTURES, 47, JAPAN_MAP.objects.prefectures, "JP-"],
 ]) {
   const drawn = shapes.geometries.filter(g => g.arcs?.length).map(g => idPrefix + g.id);
   assert.equal(records.length, count);
@@ -148,5 +150,12 @@ assert.equal(department("Loiret", "fr"), "FR-D42+t"); // Loire scores first
 assert.equal(department("St Étienne", "fr", "capital"), "FR-D42");
 assert.equal(region("Bretagne", "en"), "FR-R53");
 assert.equal(region("PACA", "fr"), "FR-R93");
+
+const prefecture = (text, field) => type(text, "en", () => true, field, JP_PREFECTURES);
+assert.equal(prefecture("Hokkaidō"), "JP-01");
+assert.equal(prefecture("Kyoto-fu"), "JP-26+fu");
+assert.equal(prefecture("Shinjuku", "capital"), "JP-13");
+assert.equal(credited("Gumma", "en", "name", new Set(), JP_PREFECTURES), "JP-10");
+assert.equal(credited("Naha", "en", "name", new Set(), JP_PREFECTURES), "nomatch"); // a city, not Nara
 
 console.log("Answer matching OK");

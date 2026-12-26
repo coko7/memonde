@@ -18,6 +18,7 @@ const STRINGS = {
       "us-states": "Type a state…",
       "fr-departments": "Type a department…",
       "fr-regions": "Type a region…",
+      "jp-prefectures": "Type a prefecture…",
     },
     inputPlaceholderCapital: "Type a capital…",
     inputPlaceholderCapitalByMode: {
@@ -25,7 +26,12 @@ const STRINGS = {
       "fr-regions": "Type a prefecture…",
     },
     typeCountries: "Countries",
-    typeByMode: { "us-states": "States", "fr-departments": "Departments", "fr-regions": "Regions" },
+    typeByMode: {
+      "us-states": "States",
+      "fr-departments": "Departments",
+      "fr-regions": "Regions",
+      "jp-prefectures": "Prefectures",
+    },
     typeCapitals: "Capitals",
     typeCapitalsByMode: { "fr-departments": "Prefectures", "fr-regions": "Prefectures" },
     gameTypeLabel: "Type:",
@@ -45,6 +51,7 @@ const STRINGS = {
       "us-states": "US states",
       "fr-departments": "French departments",
       "fr-regions": "French regions",
+      "jp-prefectures": "Japanese prefectures",
     },
   },
   fr: {
@@ -65,6 +72,7 @@ const STRINGS = {
       "us-states": "Tapez un État…",
       "fr-departments": "Tapez un département…",
       "fr-regions": "Tapez une région…",
+      "jp-prefectures": "Tapez une préfecture…",
     },
     inputPlaceholderCapital: "Tapez une capitale…",
     inputPlaceholderCapitalByMode: {
@@ -72,7 +80,12 @@ const STRINGS = {
       "fr-regions": "Tapez une préfecture…",
     },
     typeCountries: "Pays",
-    typeByMode: { "us-states": "États", "fr-departments": "Départements", "fr-regions": "Régions" },
+    typeByMode: {
+      "us-states": "États",
+      "fr-departments": "Départements",
+      "fr-regions": "Régions",
+      "jp-prefectures": "Préfectures",
+    },
     typeCapitals: "Capitales",
     typeCapitalsByMode: { "fr-departments": "Préfectures", "fr-regions": "Préfectures" },
     gameTypeLabel: "Type :",
@@ -92,6 +105,7 @@ const STRINGS = {
       "us-states": "États américains",
       "fr-departments": "Départements français",
       "fr-regions": "Régions françaises",
+      "jp-prefectures": "Préfectures japonaises",
     },
   },
 };
@@ -103,6 +117,7 @@ const EXTRA_MODES = {
   "us-states": { records: window.US_STATES, emoji: "🇺🇸", draw: drawStates },
   "fr-departments": { records: window.FR_DEPARTMENTS, emoji: "🇫🇷", draw: drawDepartments },
   "fr-regions": { records: window.FR_REGIONS, emoji: "🇫🇷", draw: drawRegions },
+  "jp-prefectures": { records: window.JP_PREFECTURES, emoji: "🇯🇵", draw: drawPrefectures },
 };
 
 /* ── DOM refs ── */
@@ -351,9 +366,8 @@ async function drawStates(mapGroup) {
     });
 }
 
-// Already projected by tools/build-france.mjs. The overseas shapes are moved next to the mainland
-function drawFrance(mapGroup, objectName, idPrefix) {
-  const map = window.FRANCE_MAP;
+// Maps already projected by tools/build-france.mjs or tools/build-japan.mjs, with the far islands moved closer
+function drawProjected(mapGroup, map, objectName, idPrefix) {
   const shapes = topojson.feature(map, map.objects[objectName]);
   const path = d3.geoPath(d3.geoIdentity().fitSize([mapWidth, mapHeight], shapes));
 
@@ -366,15 +380,20 @@ function drawFrance(mapGroup, objectName, idPrefix) {
       this.dataset.iso2 = idPrefix + d.id;
       pathByIso2[this.dataset.iso2] = this;
     });
-  return { map, path };
+  return path;
 }
 
 async function drawRegions(mapGroup) {
-  drawFrance(mapGroup, "regions", "FR-R");
+  drawProjected(mapGroup, window.FRANCE_MAP, "regions", "FR-R");
+}
+
+async function drawPrefectures(mapGroup) {
+  drawProjected(mapGroup, window.JAPAN_MAP, "prefectures", "JP-");
 }
 
 async function drawDepartments(mapGroup) {
-  const { map, path } = drawFrance(mapGroup, "departments", "FR-D");
+  const map = window.FRANCE_MAP;
+  const path = drawProjected(mapGroup, map, "departments", "FR-D");
 
   // Paris and its neighbours are tiny: an enlarged copy becomes their main shape
   const paris = topojson.feature(map, map.objects.paris);
