@@ -53,6 +53,15 @@ assert.equal(credited("US"), "US");
 assert.equal(credited("Bosnia-Herzegovina"), "BA");
 assert.equal(credited("Trinité & Tobago", "fr"), "TT");
 assert.equal(credited("Germany", "fr"), "nomatch");
+assert.equal(credited("Democratic Republic of Congo"), "CD");
+for (const [name, iso2] of [["Maurice", "MU"], ["Bélarus", "BY"], ["Timor-Leste", "TL"], ["Cabo Verde", "CV"], ["Palau", "PW"]]) {
+  assert.equal(credited(name, "fr"), iso2);
+}
+// "St" and "Saint" are the same word
+for (const name of ["Saint John's", "St. John's", "St Johns"]) assert.equal(credited(name, "en", "capital"), "AG");
+assert.equal(type("Saint George's", "en", () => true, "capital"), "GD");
+assert.equal(type("St Georges", "fr", () => true, "capital"), "GD");
+assert.equal(type("St Domingue", "fr", () => true, "capital"), "DO");
 assert.equal(credited("Jerusalem", "en", "capital"), "IL,PS");
 assert.equal(credited("Jerusalm", "en", "capital"), "IL,PS");
 assert.equal(credited("Jerusalem", "en", "capital", new Set(["IL"])), "PS");

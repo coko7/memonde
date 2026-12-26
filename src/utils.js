@@ -15,6 +15,7 @@ function savePref(key, value) {
  * Transformations:
  * - Converts to lowercase.
  * - Removes diacritical marks (e.g. "é" → "e").
+ * - Spells out "St" as "Saint", so both are accepted.
  * - Removes everything that is not a letter or a digit, spaces included.
  *
  * Example:
@@ -24,6 +25,7 @@ function normalize(str) {
   return str
     .toLowerCase()
     .normalize("NFD")
+    .replace(/\bst\b/g, "saint")
     .replace(/[^a-z0-9]/g, "");
 }
 
