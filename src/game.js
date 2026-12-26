@@ -478,6 +478,9 @@ tableBody.addEventListener("mousedown", e => {
 
 /* ── Init ── */
 (async function init() {
+  // After a reload during a round, Firefox can bring these back disabled
+  for (const el of [btnEn, btnFr, typeToggleEl, placeSelectEl]) el.disabled = false;
+
   // Language: saved preference → browser locale → default 'en'
   const savedLang = loadPref("language");
   const lang = STRINGS[savedLang] ? savedLang : (navigator.language.startsWith("fr") ? "fr" : "en");
