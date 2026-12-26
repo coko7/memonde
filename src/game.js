@@ -100,22 +100,12 @@ function updateBestDisplay() {
     : "";
 }
 
-// "Countries", or what the mode has instead ("States")
-function countriesLabel() {
+// Shows the selected mode and game type: the pressed button and the text of the empty input
+function updateGameType() {
   const str = STRINGS[state.language];
-  return str.typeByMode[state.mode] ?? str.typeCountries;
-}
-
-// "Capitals", or "Prefectures"
-function capitalsLabel() {
-  const str = STRINGS[state.language];
-  return str.typeCapitalsByMode[state.mode] ?? str.typeCapitals;
-}
-
-function updateTypeTexts() {
-  const str = STRINGS[state.language];
-  btnTypeCountry.textContent = countriesLabel();
-  btnTypeCapital.textContent = capitalsLabel();
+  for (const btn of typeToggleEl.children) {
+    setPressed(btn, btn.dataset.mode === state.mode && btn.dataset.gameType === state.gameType);
+  }
   const text = state.gameType === "capitals"
     ? str.inputPlaceholderCapitalByMode[state.mode] ?? str.inputPlaceholderCapital
     : str.inputPlaceholderByMode[state.mode] ?? str.inputPlaceholder;
@@ -123,10 +113,23 @@ function updateTypeTexts() {
   inputEl.setAttribute("aria-label", text);
 }
 
-function setMode(mode) {
+function setPlace(place) {
+  const [mode] = modesOf(place);
+  buildTypeButtons(state.language, mode);
+  setGame(mode, state.gameType);
+}
+
+function setGame(mode, gameType) {
   if (state.status !== "idle") return;
+  state.gameType = gameType;
   savePref("mode", mode);
-  applyMode(mode);
+  savePref("gameType", gameType);
+  if (mode !== state.mode) {
+    applyMode(mode);
+  } else {
+    updateGameType();
+    updateBestDisplay();
+  }
 }
 
 // Resolves once the map of the mode is on screen, or failed to load
@@ -135,7 +138,7 @@ async function applyMode(mode) {
   const newDataset = EXTRA_DATASETS[mode] ?? WORLD_DATASET;
   if (newDataset !== dataset) focusMapOnContinent("world"); // a zoom made on one map means nothing on the other
   dataset = newDataset;
-  updateTypeTexts();
+  updateGameType();
   updateIdlePreview();
   buildTable(state.language, state.guessed, state.mode, state.gameType);
 
@@ -180,9 +183,8 @@ function startGame() {
   btnAction.classList.add("danger");
   btnEn.disabled = true;
   btnFr.disabled = true;
-  btnTypeCountry.disabled = true;
-  btnTypeCapital.disabled = true;
-  modeSelectEl.disabled = true;
+  typeToggleEl.disabled = true;
+  placeSelectEl.disabled = true;
 
   focusMapOnContinent(state.mode);
   updateMapModeDimming(state.mode);
@@ -236,9 +238,8 @@ function resetToIdle() {
   btnAction.classList.remove("danger");
   btnEn.disabled = false;
   btnFr.disabled = false;
-  btnTypeCountry.disabled = false;
-  btnTypeCapital.disabled = false;
-  modeSelectEl.disabled = false;
+  typeToggleEl.disabled = false;
+  placeSelectEl.disabled = false;
   btnShare.hidden = true;
   btnCopySummary.hidden = true;
 
@@ -330,9 +331,10 @@ function setLanguage(lang) {
 
   applyLanguage(lang);
   savePref("language", lang);
-  updateTypeTexts();
+  buildPlaceOptions(lang, state.mode);
+  buildTypeButtons(lang, state.mode);
+  updateGameType();
   updateBestDisplay();
-  buildModeOptions(lang, state.mode);
 
   buildTable(state.language, state.guessed, state.mode, state.gameType);
   if (state.status === "ended") {
@@ -343,27 +345,12 @@ function setLanguage(lang) {
   }
 }
 
-/* ── Game type toggle ── */
-function setGameType(type) {
-  if (state.status !== "idle") return;
-
-  state.gameType = type;
-  savePref("gameType", type);
-  setPressed(btnTypeCountry, type === "countries");
-  setPressed(btnTypeCapital, type === "capitals");
-
-  updateTypeTexts();
-  updateBestDisplay();
-}
-
 /* ── Share ── */
 // First lines of both the share text and the summary
 function resultHeader() {
   const str = STRINGS[state.language];
   const modeLabel = state.mode === "world" ? str.world : str.continents[state.mode];
-  const typeLine = state.gameType === "capitals"
-    ? `🏛️ ${str.gameTypeLabel} ${capitalsLabel()}`
-    : `🚩 ${str.gameTypeLabel} ${countriesLabel()}`;
+  const typeLine = `${state.gameType === "capitals" ? "🏛️" : "🚩"} ${str.gameTypeLabel} ${typeLabel(state.language, state.mode, state.gameType)}`;
 
   return [
     "🌍 MéMonde",
@@ -453,9 +440,11 @@ inputEl.addEventListener("input", handleInput);
 
 btnEn.addEventListener("click", () => setLanguage("en"));
 btnFr.addEventListener("click", () => setLanguage("fr"));
-btnTypeCountry.addEventListener("click", () => setGameType("countries"));
-btnTypeCapital.addEventListener("click", () => setGameType("capitals"));
-modeSelectEl.addEventListener("change", () => setMode(modeSelectEl.value));
+typeToggleEl.addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (btn) setGame(btn.dataset.mode, btn.dataset.gameType);
+});
+placeSelectEl.addEventListener("change", () => setPlace(placeSelectEl.value));
 
 document.getElementById("btn-theme").addEventListener("click", cycleTheme);
 btnConfirmOk.addEventListener("click", () => {
@@ -497,13 +486,12 @@ tableBody.addEventListener("mousedown", e => {
   // Mode: saved preference → default 'world'
   const savedMode = loadPref("mode");
   const mode = [...CONTINENTS, ...Object.keys(EXTRA_MODES)].includes(savedMode) ? savedMode : "world";
-  buildModeOptions(lang, mode);
+  buildPlaceOptions(lang, mode);
+  buildTypeButtons(lang, mode);
 
   // Game type: saved preference → default 'countries'
   const savedGameType = loadPref("gameType");
   state.gameType = savedGameType === "capitals" ? "capitals" : "countries";
-  setPressed(btnTypeCountry, state.gameType === "countries");
-  setPressed(btnTypeCapital, state.gameType === "capitals");
 
   btnAction.textContent = STRINGS[lang].start;
   await applyMode(mode);

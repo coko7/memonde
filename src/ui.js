@@ -4,6 +4,10 @@ const STRINGS = {
     score: "Score",
     scoreLabelShare: "Score:",
     world: "World",
+    wholeWorld: "Whole world",
+    insideCountry: "Inside a country",
+    place: "Where to play",
+    guessWhat: "What to guess",
     mode: "Mode:",
     start: "Start",
     share: "Share",
@@ -23,7 +27,7 @@ const STRINGS = {
     inputPlaceholderCapital: "Type a capital…",
     inputPlaceholderCapitalByMode: {
       "fr-departments": "Type a prefecture…",
-      "fr-regions": "Type a prefecture…",
+      "fr-regions": "Type a regional capital…",
     },
     typeCountries: "Countries",
     typeByMode: {
@@ -33,7 +37,7 @@ const STRINGS = {
       "jp-prefectures": "Prefectures",
     },
     typeCapitals: "Capitals",
-    typeCapitalsByMode: { "fr-departments": "Prefectures", "fr-regions": "Prefectures" },
+    typeCapitalsByMode: { "fr-departments": "Prefectures", "fr-regions": "Regional capitals" },
     gameTypeLabel: "Type:",
     alreadyGot: "already got it",
     notFound: "not found",
@@ -58,6 +62,10 @@ const STRINGS = {
     score: "Score",
     scoreLabelShare: "Score :",
     world: "Monde",
+    wholeWorld: "Monde entier",
+    insideCountry: "Dans un pays",
+    place: "Où jouer",
+    guessWhat: "Que deviner",
     mode: "Mode :",
     start: "Démarrer",
     share: "Partager",
@@ -77,7 +85,7 @@ const STRINGS = {
     inputPlaceholderCapital: "Tapez une capitale…",
     inputPlaceholderCapitalByMode: {
       "fr-departments": "Tapez une préfecture…",
-      "fr-regions": "Tapez une préfecture…",
+      "fr-regions": "Tapez une capitale régionale…",
     },
     typeCountries: "Pays",
     typeByMode: {
@@ -87,7 +95,7 @@ const STRINGS = {
       "jp-prefectures": "Préfectures",
     },
     typeCapitals: "Capitales",
-    typeCapitalsByMode: { "fr-departments": "Préfectures", "fr-regions": "Préfectures" },
+    typeCapitalsByMode: { "fr-departments": "Préfectures", "fr-regions": "Capitales régionales" },
     gameTypeLabel: "Type :",
     alreadyGot: "déjà trouvé",
     notFound: "introuvable",
@@ -112,12 +120,13 @@ const STRINGS = {
 
 const CONTINENTS = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"];
 // Modes with their own records and map: World does not include them.
+// The modes of one country share its line in the place list, the first one being its default.
 // Each one also needs its texts in STRINGS: continents and the "ByMode" ones
 const EXTRA_MODES = {
-  "us-states": { records: window.US_STATES, emoji: "🇺🇸", draw: drawStates },
-  "fr-departments": { records: window.FR_DEPARTMENTS, emoji: "🇫🇷", draw: drawDepartments },
-  "fr-regions": { records: window.FR_REGIONS, emoji: "🇫🇷", draw: drawRegions },
-  "jp-prefectures": { records: window.JP_PREFECTURES, emoji: "🇯🇵", draw: drawPrefectures },
+  "us-states": { country: "US", records: window.US_STATES, emoji: "🇺🇸", draw: drawStates },
+  "fr-departments": { country: "FR", records: window.FR_DEPARTMENTS, emoji: "🇫🇷", draw: drawDepartments },
+  "fr-regions": { country: "FR", records: window.FR_REGIONS, emoji: "🇫🇷", draw: drawRegions },
+  "jp-prefectures": { country: "JP", records: window.JP_PREFECTURES, emoji: "🇯🇵", draw: drawPrefectures },
 };
 
 /* ── DOM refs ── */
@@ -131,9 +140,8 @@ const feedbackSpokenEl = document.getElementById("feedback-spoken");
 const btnAction = document.getElementById("btn-action");
 const btnEn = document.getElementById("btn-en");
 const btnFr = document.getElementById("btn-fr");
-const btnTypeCountry = document.getElementById("btn-type-country");
-const btnTypeCapital = document.getElementById("btn-type-capital");
-const modeSelectEl = document.getElementById("mode-select");
+const typeToggleEl = document.getElementById("type-toggle");
+const placeSelectEl = document.getElementById("place-select");
 const scoreTargetEl = document.getElementById("score-target");
 const tableHeader = document.getElementById("table-header");
 const tableBody = document.getElementById("table-body");
@@ -214,25 +222,56 @@ confirmOverlay.addEventListener("click", (e) => {
   if (e.target === confirmOverlay) hideConfirm(inputEl);
 });
 
-/* ── Mode select ── */
-function buildModeOptions(language, selectedMode) {
+/* ── Place and game type ── */
+// The list shows places: "world", a continent, or a country, which can have several of EXTRA_MODES
+const placeOf = mode => EXTRA_MODES[mode]?.country ?? mode;
+
+function modesOf(place) {
+  const modes = Object.keys(EXTRA_MODES).filter(mode => EXTRA_MODES[mode].country === place);
+  return modes.length ? modes : [place];
+}
+
+function buildPlaceOptions(language, selectedMode) {
   const str = STRINGS[language];
-  modeSelectEl.setAttribute("aria-label", str.mode);
-  modeSelectEl.innerHTML = "";
+  const group = (label, options) => {
+    const el = document.createElement("optgroup");
+    el.label = label;
+    el.append(...options.map(([value, text]) => new Option(text, value)));
+    return el;
+  };
+  const countries = new Map(Object.values(EXTRA_MODES).map(({ country, emoji }) =>
+    [country, { emoji, name: window.COUNTRIES.find(c => c.iso2 === country).name[language] }]));
 
-  const worldOpt = document.createElement("option");
-  worldOpt.value = "world";
-  worldOpt.textContent = str.world;
-  modeSelectEl.appendChild(worldOpt);
+  placeSelectEl.setAttribute("aria-label", str.place);
+  placeSelectEl.replaceChildren(
+    group(str.world, [["world", str.wholeWorld], ...CONTINENTS.map(c => [c, str.continents[c]])]),
+    group(str.insideCountry, [...countries]
+      .sort(([, a], [, b]) => a.name.localeCompare(b.name, language))
+      .map(([iso2, { emoji, name }]) => [iso2, `${emoji} ${name}`])),
+  );
+  placeSelectEl.value = placeOf(selectedMode);
+}
 
-  for (const continent of [...CONTINENTS, ...Object.keys(EXTRA_MODES)]) {
-    const opt = document.createElement("option");
-    opt.value = continent;
-    opt.textContent = str.continents[continent];
-    modeSelectEl.appendChild(opt);
-  }
+// "Countries" or "Capitals", or what the mode has instead ("States", "Prefectures")
+function typeLabel(language, mode, gameType) {
+  const str = STRINGS[language];
+  return gameType === "capitals"
+    ? str.typeCapitalsByMode[mode] ?? str.typeCapitals
+    : str.typeByMode[mode] ?? str.typeCountries;
+}
 
-  modeSelectEl.value = selectedMode;
+// Two buttons per mode of the place: France has four
+function buildTypeButtons(language, selectedMode) {
+  typeToggleEl.setAttribute("aria-label", STRINGS[language].guessWhat);
+  typeToggleEl.replaceChildren(...modesOf(placeOf(selectedMode)).flatMap(mode =>
+    ["countries", "capitals"].map(gameType => {
+      const btn = document.createElement("button");
+      btn.className = "lang-btn";
+      btn.dataset.mode = mode;
+      btn.dataset.gameType = gameType;
+      btn.textContent = typeLabel(language, mode, gameType);
+      return btn;
+    })));
 }
 
 /* ── Map ── */
