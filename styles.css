@@ -328,7 +328,15 @@ body {
   white-space: nowrap;
 }
 
-.mode-select {
+#type-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-width: 0;
+  border: none;
+}
+
+#place-select {
   padding: 0.55rem 0.7rem;
   font-size: 0.9rem;
   font-weight: 600;
@@ -338,7 +346,7 @@ body {
   color: var(--text);
   cursor: pointer;
 }
-.mode-select:disabled { opacity: 0.4; cursor: not-allowed; }
+#place-select:disabled { opacity: 0.4; cursor: not-allowed; }
 
 button.primary {
   padding: 0.55rem 1.2rem;

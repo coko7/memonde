@@ -86,8 +86,8 @@ async function run() {
   el("btn-action").click();
 
   // French departments: Paris is drawn twice, and both shapes are highlighted
-  el("mode-select").value = "fr-departments";
-  el("mode-select").dispatchEvent(new page.Event("change"));
+  el("place-select").value = "FR";
+  el("place-select").dispatchEvent(new page.Event("change"));
   while (el("btn-action").disabled) await wait(50);
   el("btn-action").click();
   el("country-input").value = "Paris";
@@ -98,9 +98,31 @@ async function run() {
   el("confirm-ok").click();
   el("btn-action").click();
 
+  // The four games of France: a button can change the mode, the game type or both
+  const buttons = () => [...el("type-toggle").children];
+  const pressed = () => buttons().filter(b => b.getAttribute("aria-pressed") === "true").map(b => b.textContent).join();
+  equal(buttons().map(b => b.textContent).join(), "Departments,Prefectures,Regions,Regional capitals", "games of France");
+  equal(pressed(), "Departments", "default game of France");
+  buttons()[3].click();
+  while (el("btn-action").disabled) await wait(50);
+  equal(pressed(), "Regional capitals", "pressed button");
+  equal(el("score-target").textContent, "18", "target in the regions mode");
+  equal(localStorage.getItem("mode") + "/" + localStorage.getItem("gameType"), "fr-regions/capitals", "saved game");
+  el("btn-fr").click();
+  equal(pressed(), "Capitales régionales", "pressed button in French");
+  equal(el("place-select").value, "FR", "place after a language change");
+  el("btn-en").click();
+  el("btn-action").click();
+  equal(buttons().every(b => b.matches(":disabled")), true, "buttons locked during the round");
+  await wait(600);
+  el("btn-action").click();
+  el("confirm-ok").click();
+  el("btn-action").click();
+  buttons()[0].click();
+
   // Japanese prefectures
-  el("mode-select").value = "jp-prefectures";
-  el("mode-select").dispatchEvent(new page.Event("change"));
+  el("place-select").value = "JP";
+  el("place-select").dispatchEvent(new page.Event("change"));
   while (el("btn-action").disabled) await wait(50);
   el("btn-action").click();
   el("country-input").value = "Okinawa";

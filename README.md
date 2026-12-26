@@ -8,7 +8,7 @@ Type a country name and watch it light up on the map. The clock counts up: there
 ## ✨ Features
 
 - **197 countries** — all 193 UN members plus Vatican City, Palestine, Taiwan, and Kosovo
-- **Game modes** — play the whole world, or pick a single continent (Africa, Asia, Europe, North America, South America, Oceania); the target scales down to match
+- **Game modes** — pick where to play, then what to guess: the whole world, or a single continent (Africa, Asia, Europe, North America, South America, Oceania); the target scales down to match
 - **US states** — a separate mode with the 50 states, or their capitals, on their own map
 - **French departments and regions** — two separate modes with the 101 departments or the 18 regions, or their prefectures
 - **Japanese prefectures** — a separate mode with the 47 prefectures, or their capitals
