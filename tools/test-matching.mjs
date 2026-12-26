@@ -77,6 +77,25 @@ for (const place of vm.runInThisContext("NOT_TYPOS")) {
     }
   }
 }
+// Nor is the capital of one place a typo of another place, or the reverse, in either language
+for (const lang of ["en", "fr"]) {
+  for (const [field, otherField] of [["name", "capital"], ["capital", "name"]]) {
+    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS, JP_PREFECTURES]) {
+      const { exactIndex } = buildIndexes(countries, lang, field);
+      for (const country of countries) {
+        for (const name of Object.values(country[otherField])) {
+          if (exactIndex.has(normalize(name))) continue; // Luxembourg is both
+          const result = enter(name, lang, field, new Set(), countries);
+          assert(result.type === "nomatch" || result.iso2s.includes(country.iso2),
+            `${lang} ${field}: "${name}" of ${country.iso2} scores ${result.iso2s}`);
+        }
+      }
+    }
+  }
+}
+assert.equal(credited("Mali", "en", "capital"), "nomatch"); // not Malé
+assert.equal(credited("Colombie", "en", "capital"), "nomatch"); // not Colombo
+assert.equal(credited("Singapour"), "SG");
 assert.equal(credited("Maine", "en", "name", new Set(), US_STATES), "US-ME");
 assert.equal(type("-Bissau"), "GW"); // what is left of "Guinea-Bissau" once Guinea has scored
 assert.equal(credited("Guyanna", "fr"), "GY");

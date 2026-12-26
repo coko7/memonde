@@ -65,7 +65,7 @@ Input matching order on Enter (`matchInput`):
 
 1. **Normalize** both input and candidates: lowercase, strip accents (NFD), drop everything that is not a letter or digit, spaces included.
 2. **Exact match** against `exactIndex` (canonical names + aliases, built per-language via `buildIndexes(countries, lang)`). It maps each name to an array of iso2s: a shared capital lists several, and one answer credits every not-yet-guessed country on it (`matchInput` returns them as `iso2s`).
-3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤7 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart.
+3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤7 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart. Input that is exactly the capital of another place when guessing names, or the reverse, in either language, is rejected too (`otherNames`: "Mali" is not a typo of "Malé"); `NOT_TYPOS` lists by hand the places outside the data.
 
 While typing (`matchTyped`), only exact names count, and they score as soon as they are complete, even when they start a longer name: typing "Nigeria" scores Niger and leaves "ia" in the input. This is deliberate: do not hold names back or clean up the leftover.
 
