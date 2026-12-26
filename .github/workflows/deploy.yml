@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp -r index.html preview.png styles.css sw.js src _site/
-          cp data/countries.js data/islands.js data/us-states.js data/france.js data/france-map.js data/japan.js data/japan-map.js _site/data/
+          cp data/*.js _site/data/
 
       # Catches what the matching test cannot: a broken script load order, an error at startup
       - name: Check that the page starts
