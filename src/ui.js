@@ -244,7 +244,10 @@ function buildPlaceOptions(language, selectedMode) {
 
   placeSelectEl.setAttribute("aria-label", str.place);
   placeSelectEl.replaceChildren(
-    group(str.world, [["world", str.wholeWorld], ...CONTINENTS.map(c => [c, str.continents[c]])]),
+    group(str.world, [
+      ["world", `🗺️ ${str.wholeWorld}`],
+      ...CONTINENTS.map(c => [c, `${CONTINENT_EMOJIS[c]} ${str.continents[c]}`]),
+    ]),
     group(str.insideCountry, [...countries]
       .sort(([, a], [, b]) => a.name.localeCompare(b.name, language))
       .map(([iso2, { emoji, name }]) => [iso2, `${emoji} ${name}`])),
