@@ -132,6 +132,15 @@ async function run() {
   el("btn-action").click();
   el("confirm-ok").click();
 
+  // The zoom on a continent stays inside the map edges, or the first drag would make the map jump
+  for (const continent of page.eval("CONTINENTS")) {
+    page.focusMapOnContinent(continent);
+    const before = page.d3.zoomTransform(el("world-map"));
+    page.eval("mapSvg.call(mapZoom.translateBy, 0, 0)"); // a drag that goes nowhere
+    const after = page.d3.zoomTransform(el("world-map"));
+    equal(Math.hypot(after.x - before.x, after.y - before.y) < 1, true, `map stays still when dragged in ${continent}`);
+  }
+
   // On a phone, every country is inside the world map: Samoa and Tonga are the closest to its edge
   localStorage.setItem("mode", "world");
   frame.style.width = "375px";

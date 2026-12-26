@@ -531,6 +531,12 @@ async function drawWorld(mapGroup) {
 // France includes French Guiana and Russia reaches the Pacific
 const FIXED_BOUNDS = { Europe: [[-25, 34], [45, 72]] };
 
+// A direct transform is not kept inside the map edges, unlike a drag: the next drag would make the map jump
+function keepInsideMap(transform) {
+  const extent = [[0, 0], [mapWidth, mapHeight]];
+  return mapZoom.constrain()(transform, extent, extent);
+}
+
 function focusMapOnContinent(mode) {
   if (!mapSvg) return; // map failed to load
   const features = featuresByContinent[mode];
@@ -573,7 +579,7 @@ function focusMapOnContinent(mode) {
 
   mapSvg.transition().duration(500).call(
     mapZoom.transform,
-    d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale)
+    keepInsideMap(d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale))
   );
 }
 
@@ -617,13 +623,11 @@ function locateOnMap(iso2, zoomIn) {
   let scale = d3.zoomTransform(mapSvg.node()).k;
   if (zoomIn) {
     scale = Math.max(1, Math.min(6, 0.3 / Math.max(w / mapWidth, h / mapHeight)));
-    const extent = [[0, 0], [mapWidth, mapHeight]];
     const target = d3.zoomIdentity
       .translate(mapWidth / 2 - scale * cx, mapHeight / 2 - scale * cy).scale(scale);
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // A direct transform is not kept inside the map edges, unlike a drag
     mapSvg.transition().duration(reducedMotion ? 0 : 500)
-      .call(mapZoom.transform, mapZoom.constrain()(target, extent, extent));
+      .call(mapZoom.transform, keepInsideMap(target));
     document.getElementById("map-container")
       .scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
   }
