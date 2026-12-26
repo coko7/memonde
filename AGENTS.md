@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## What this is
 
-MéMonde — a single-page, no-backend browser game where the player types country names to guess all 197 countries of the world as fast as possible (count-up timer, no time limit). Lives at https://coko7.github.io/memonde/, deployed via GitHub Pages (`.github/workflows/`) on every push to `main`. Only the files copied in the workflow's "Collect the site files" step are published: a new file the page loads must be added there, and to `FILES` in `sw.js`.
+MéMonde — a single-page, no-backend browser game where the player types country names to guess all 197 countries of the world as fast as possible (count-up timer, no time limit). Lives at https://coko7.github.io/memonde/, deployed via GitHub Pages (`.github/workflows/`) on every push to `main`. Only the files copied in the workflow's "Collect the site files" step are published: every `data/*.js` and all of `src/`. A new file the page loads must be added to `FILES` in `sw.js`, and to that step if it is anywhere else.
 
 ## Commands
 
@@ -63,9 +63,9 @@ When adding/adjusting a country's accepted names, edit `ALIASES`/`OVERRIDES` in 
 
 Input matching order on Enter (`matchInput`):
 
-1. **Normalize** both input and candidates: lowercase, strip accents (NFD), drop everything that is not a letter or digit, spaces included.
+1. **Normalize** both input and candidates: lowercase, strip accents (NFD), spell out "St" as "Saint", drop everything that is not a letter or digit, spaces included.
 2. **Exact match** against `exactIndex` (canonical names + aliases, built per-language via `buildIndexes(countries, lang)`). It maps each name to an array of iso2s: a shared capital lists several, and one answer credits every not-yet-guessed country on it (`matchInput` returns them as `iso2s`).
-3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤7 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart.
+3. **Fuzzy fallback** (only if no exact hit): the nearest name in `fuzzyList` by Levenshtein distance. Allowed distance is 0 (≤3 chars, so "d" does not match the alias "DR"), 1 (≤7 chars) or 2 (longer). A tie between different names is rejected, which is what keeps Niger/Nigeria or Iran/Iraq typos apart. Input that is exactly the capital of another place when guessing names, or the reverse, in either language, is rejected too (`otherNames`: "Mali" is not a typo of "Malé"); `NOT_TYPOS` lists by hand the places outside the data.
 
 While typing (`matchTyped`), only exact names count, and they score as soon as they are complete, even when they start a longer name: typing "Nigeria" scores Niger and leaves "ia" in the input. This is deliberate: do not hold names back or clean up the leftover.
 
@@ -75,7 +75,7 @@ Indexes are rebuilt whenever the language toggles (EN/FR are fully separate acce
 
 ### Game state machine (`src/game.js`)
 
-`idle → running → ended → idle`. Language toggle is locked during `running` (a round is played in one language). Mode and game type are locked until the game is back to `idle`, because the result and share text read them. Timer counts up, driven by `Date.now() - startTime` (not an incrementing counter) so tab throttling doesn't cause drift. No time limit — a round ends only on completion or Give Up; `elapsedMs` is frozen at end and used in share text. `dataset` holds the countries being played and their continents: game, table and matching read it, never `window.COUNTRIES` or `window.US_STATES`; only the map drawing does. `applyMode()` swaps it. `EXTRA_MODES` (`src/ui.js`) lists the modes with their own records and map, such as `us-states`: each plays its records as one single "continent", and World never includes them. The place list (`buildPlaceOptions()`) shows countries, not modes: modes with the same `country` share one line, and `buildTypeButtons()` gives each of them two buttons (names, capitals), so France has four. Saved prefs and records still use the mode. Adding one takes an entry there plus its texts in `STRINGS`, and its files in `index.html`, `sw.js` and the deploy workflow. `state.guessed` is a `Set<iso2>` — the single source of truth for score, map highlighting, and table fill-in.
+`idle → running → ended → idle`. Language toggle is locked during `running` (a round is played in one language). Mode and game type are locked until the game is back to `idle`, because the result and share text read them. Timer counts up, driven by `Date.now() - startTime` (not an incrementing counter) so tab throttling doesn't cause drift. No time limit — a round ends only on completion or Give Up; `elapsedMs` is frozen at end and used in share text. `dataset` holds the countries being played and their continents: game, table and matching read it, never `window.COUNTRIES` or `window.US_STATES`; only the map drawing does. `applyMode()` swaps it. `EXTRA_MODES` (`src/ui.js`) lists the modes with their own records and map, such as `us-states`: each plays its records as one single "continent", and World never includes them. The place list (`buildPlaceOptions()`) shows countries, not modes: modes with the same `country` share one line, and `buildTypeButtons()` gives each of them two buttons (names, capitals), so France has four. Saved prefs and records still use the mode. Adding one takes an entry there plus its texts in `STRINGS`, and its files in `index.html` and `sw.js`. `state.guessed` is a `Set<iso2>` — the single source of truth for score, map highlighting, and table fill-in.
 
 ### Map (`src/ui.js`)
 

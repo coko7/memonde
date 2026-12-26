@@ -53,6 +53,15 @@ assert.equal(credited("US"), "US");
 assert.equal(credited("Bosnia-Herzegovina"), "BA");
 assert.equal(credited("Trinité & Tobago", "fr"), "TT");
 assert.equal(credited("Germany", "fr"), "nomatch");
+assert.equal(credited("Democratic Republic of Congo"), "CD");
+for (const [name, iso2] of [["Maurice", "MU"], ["Bélarus", "BY"], ["Timor-Leste", "TL"], ["Cabo Verde", "CV"], ["Palau", "PW"]]) {
+  assert.equal(credited(name, "fr"), iso2);
+}
+// "St" and "Saint" are the same word
+for (const name of ["Saint John's", "St. John's", "St Johns"]) assert.equal(credited(name, "en", "capital"), "AG");
+assert.equal(type("Saint George's", "en", () => true, "capital"), "GD");
+assert.equal(type("St Georges", "fr", () => true, "capital"), "GD");
+assert.equal(type("St Domingue", "fr", () => true, "capital"), "DO");
 assert.equal(credited("Jerusalem", "en", "capital"), "IL,PS");
 assert.equal(credited("Jerusalm", "en", "capital"), "IL,PS");
 assert.equal(credited("Jerusalem", "en", "capital", new Set(["IL"])), "PS");
@@ -77,6 +86,25 @@ for (const place of vm.runInThisContext("NOT_TYPOS")) {
     }
   }
 }
+// Nor is the capital of one place a typo of another place, or the reverse, in either language
+for (const lang of ["en", "fr"]) {
+  for (const [field, otherField] of [["name", "capital"], ["capital", "name"]]) {
+    for (const countries of [COUNTRIES, US_STATES, FR_DEPARTMENTS, FR_REGIONS, JP_PREFECTURES]) {
+      const { exactIndex } = buildIndexes(countries, lang, field);
+      for (const country of countries) {
+        for (const name of Object.values(country[otherField])) {
+          if (exactIndex.has(normalize(name))) continue; // Luxembourg is both
+          const result = enter(name, lang, field, new Set(), countries);
+          assert(result.type === "nomatch" || result.iso2s.includes(country.iso2),
+            `${lang} ${field}: "${name}" of ${country.iso2} scores ${result.iso2s}`);
+        }
+      }
+    }
+  }
+}
+assert.equal(credited("Mali", "en", "capital"), "nomatch"); // not Malé
+assert.equal(credited("Colombie", "en", "capital"), "nomatch"); // not Colombo
+assert.equal(credited("Singapour"), "SG");
 assert.equal(credited("Maine", "en", "name", new Set(), US_STATES), "US-ME");
 assert.equal(type("-Bissau"), "GW"); // what is left of "Guinea-Bissau" once Guinea has scored
 assert.equal(credited("Guyanna", "fr"), "GY");
