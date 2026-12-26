@@ -129,6 +129,21 @@ async function run() {
   el("country-input").dispatchEvent(new page.Event("input"));
   equal(el("score-display").textContent, "Score 1/47", "score in the prefectures mode");
   equal(page.document.querySelectorAll("#world-map [data-iso2='JP-47'].guessed").length, 1, "shape of Okinawa");
+  el("btn-action").click();
+  el("confirm-ok").click();
+
+  // On a phone, every country is inside the world map: Samoa and Tonga are the closest to its edge
+  localStorage.setItem("mode", "world");
+  frame.style.width = "375px";
+  page.location.reload();
+  await new Promise(resolve => { frame.onload = resolve; });
+  while (el("btn-action").disabled) await wait(50);
+  const map = el("map-container").getBoundingClientRect();
+  const outside = page.COUNTRIES.map(c => c.iso2).filter(iso2 => {
+    const shape = page.document.querySelector(`#world-map [data-iso2="${iso2}"]`).getBoundingClientRect();
+    return shape.left < map.left - 1 || shape.right > map.right + 1;
+  });
+  equal(outside.join(), "", "countries outside the map on a phone");
 }
 
 (async () => {

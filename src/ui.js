@@ -459,10 +459,12 @@ async function drawWorld(mapGroup) {
   );
   const countries110m = topojson.feature(world, world.objects.countries);
 
-  // Rotated so the map is cut at 169°W: Samoa and Tonga stay next to the rest of Oceania
+  // Rotated so the map is cut at 169°W: Samoa and Tonga stay next to the rest of Oceania.
+  // Fitted with the islands, or these two would be past the edge of a phone screen
+  const features = [...countries110m.features, ...window.ISLANDS];
   const projection = d3.geoNaturalEarth1()
     .rotate([-11, 0])
-    .fitSize([mapWidth, mapHeight], countries110m);
+    .fitSize([mapWidth, mapHeight], { type: "FeatureCollection", features });
   const path = d3.geoPath().projection(projection);
   mapPathGen = path;
 
@@ -473,7 +475,7 @@ async function drawWorld(mapGroup) {
   }
 
   mapGroup.selectAll("path")
-    .data([...countries110m.features, ...window.ISLANDS])
+    .data(features)
     .enter().append("path")
     .attr("d", path)
     .attr("data-numeric", d => d.id)
