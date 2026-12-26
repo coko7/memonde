@@ -103,6 +103,9 @@ function matchResult(iso2s, guessed) {
 const NOT_TYPOS = [
   "guyane", "saintmartin", "tasmania", "tasmanie", "siberia", "iberia", "bali", "prussia",
   "sandiego", "castres", "cannes", "mantes", "saintmalo", "maine",
+  // Japanese cities, close to a prefecture or its capital
+  "naha", "kanazawa", "kanagawa", "kawasaki", "takasaki", "amagasaki", "asahikawa", "ichikawa", "ashikaga",
+  "oyama", "takayama", "kawaguchi", "kirishima", "tsushima", "hamamatsu",
 ];
 
 function matchInput(raw, indexes, guessed) {
